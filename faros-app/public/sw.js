@@ -6,6 +6,7 @@
 //   · Images / media / fonts ..... stale-while-revalidate (capped)
 //   · Google Fonts ............... cache-first (fonts rarely change)
 //   · Firebase / APIs ............ never intercepted
+//   · Range (video/audio) ........ never intercepted (206 no cacheable)
 // Bump VERSION on every deploy that should invalidate caches.
 //
 // Ojo: este archivo se sirve con Cache-Control:no-store desde
@@ -132,15 +133,23 @@ async function networkFirstPage(request, event) {
   })
 }
 
+// Solo respuestas completas (la Cache API rechaza las 206) y en segundo
+// plano: un fallo al guardar nunca debe reemplazar la respuesta de red.
+function saveToCache(cacheName, request, res, maxEntries) {
+  if (res.status !== 200 && res.type !== 'opaque') return
+  const copy = res.clone()
+  caches.open(cacheName)
+    .then((cache) => cache.put(request, copy))
+    .then(() => maxEntries && trimCache(cacheName, maxEntries))
+    .catch(() => {})
+}
+
 async function cacheFirst(request, cacheName) {
   const cached = await caches.match(request)
   if (cached) return cached
   try {
     const res = await fetch(request)
-    if (res.ok || res.type === 'opaque') {
-      const cache = await caches.open(cacheName)
-      cache.put(request, res.clone())
-    }
+    saveToCache(cacheName, request, res)
     return res
   } catch {
     // Si el fetch fue bloqueado (CSP, red caída), devolver un 504 en vez
@@ -152,12 +161,8 @@ async function cacheFirst(request, cacheName) {
 async function staleWhileRevalidate(request, cacheName, maxEntries) {
   const cached = await caches.match(request)
   const network = fetch(request)
-    .then(async (res) => {
-      if (res.ok || res.type === 'opaque') {
-        const cache = await caches.open(cacheName)
-        await cache.put(request, res.clone())
-        if (maxEntries) trimCache(cacheName, maxEntries)
-      }
+    .then((res) => {
+      saveToCache(cacheName, request, res, maxEntries)
       return res
     })
     .catch(() => cached ?? new Response('', { status: 504, statusText: 'Gateway Timeout' }))
@@ -167,6 +172,8 @@ async function staleWhileRevalidate(request, cacheName, maxEntries) {
 self.addEventListener('fetch', (e) => {
   const { request } = e
   if (request.method !== 'GET') return
+  // <video>/<audio> piden por rangos y la Cache API no guarda un 206: directo a la red.
+  if (request.headers.has('range')) return
 
   const url = new URL(request.url)
 

@@ -909,11 +909,20 @@ de la técnica descrita, sin un entrenador (**falta su revisión**), y la animac
   patada, giro de la cabeza al respirar) y los músculos de cada fase, en
   `cuerpo3d/movimientos.ts`; después, `node scripts/cuerpo3d.mjs` revisa que los
   ángulos nuevos no pasen los límites del modelo.
-- [ ] **Service worker: el video de portada del login no carga con el SW activo.**
-  Encontrado de paso el 2026-12-04, viene de 843b913: el `<video>` pide por rangos,
-  el servidor responde 206, `cache.put` rechaza las respuestas parciales y
-  `staleWhileRevalidate` devuelve 504 (`public/sw.js`). Con el SW instalado,
-  `/media/hero-horizontal.mp4` queda en 504 y solo se ve el póster.
+- [x] ~~Service worker: el video de portada del login no carga con el SW activo~~ —
+  corregido 2026-12-04. Venía de 843b913: el `<video>` pide por rangos, el servidor
+  responde 206, `cache.put` rechaza las respuestas parciales y `staleWhileRevalidate`
+  devolvía 504. Ahora las peticiones con `Range` van directo a la red y
+  `saveToCache()` guarda solo respuestas 200 u `opaque`, en segundo plano. Si falla
+  el guardado, la página igual recibe la respuesta de red. Probado con `next start`:
+  el video responde 206 y se reproduce. Efecto: el video no queda disponible sin
+  conexión (sin red solo se ve el póster; antes tampoco se guardaba).
+- [ ] **Service worker: la caché `runtime` nunca guarda páginas.** Encontrado al
+  probar el punto anterior. `networkFirstPage` hace `res.clone()` dentro de un
+  `.then` posterior, cuando la página ya consumió la respuesta (`public/sw.js`). Sin
+  conexión solo funcionan las páginas que se guardan al instalar el SW (`/`,
+  `/login`, `/offline`). El arreglo es una línea, pero antes hay que decidir si se
+  quieren guardar páginas de usuarios con sesión iniciada.
 
 - [ ] **Zona Virtual (6.19): desplegar reglas e índices y probar con Firebase real.**
   Las reglas ya pasan 399 pruebas en el emulador (`npm run test:rules`), pero los 2
