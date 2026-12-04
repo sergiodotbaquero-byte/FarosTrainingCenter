@@ -20,7 +20,10 @@ const FIREBASE_ENDPOINTS = [
 // base-uri y form-action ya cierran los abusos más comunes.
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${ES_DEV ? " 'unsafe-eval'" : ''}`,
+  // 'wasm-unsafe-eval': el modelo 3D de la Zona Virtual viene comprimido
+  // (meshopt) y se descomprime con WebAssembly. Solo habilita compilar
+  // WASM, no eval() de JavaScript.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${ES_DEV ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   // firebasestorage.googleapis.com: fotos de comprobantes y de perfil.

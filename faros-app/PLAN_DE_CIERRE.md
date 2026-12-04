@@ -836,9 +836,84 @@ autodeclaradas (el staff solo puede borrar); el progreso virtual no alimenta la
 Racha (igual que 6.18); tope de 1000 marcas públicas por prueba; sin carga masiva
 por Excel (el planificador permite repetir un plan hasta 12 semanas).
 
+**Animaciones 3D de la biblioteca (2026-12-04).** Las 3 animaciones incluidas
+(brazada de crol, patada de aleteo, respiración bilateral) se ven ahora en 3D sobre
+un modelo anatómico, con la versión 2D de antes como respaldo: botón 3D/2D, y 2D
+automático (con un aviso) si el navegador no tiene WebGL. El reproductor es el mismo
+(pausa, cámara lenta, línea de tiempo, texto de la fase) y suma 4 cámaras (lateral,
+arriba, frente, bajo el agua) y arrastrar para girar. Con "reducir movimiento"
+activado en el sistema arranca en pausa.
+
+- **Modelo:** [human-muscle-rig](https://github.com/robin38n/human-muscle-rig)
+  0.2.0-alpha.1 (commit 62cbd52): 261 piezas (músculos, huesos y tendones) sobre 76
+  articulaciones. El código es MIT y el modelo CC BY 4.0, adaptado de BodyParts3D
+  (DBCLS). El crédito sale bajo el reproductor y las licencias completas están en
+  `public/media/cuerpo3d/LICENCIAS.md`. Es **alfa y de un solo mantenedor**: por eso
+  va copiado al repo y fijado a esa versión, no como dependencia.
+- **Peso:** la versión liviana comprimida (`human-muscle-rig.lite.meshopt.glb`,
+  606 KB) más `cuerpo3d.json` (46 KB, la metadata recortada a lo que se usa).
+  three.js (0.187.0, dependencia nueva) y el modelo solo se descargan al abrir una
+  animación, y el service worker los guarda esa primera vez (`/_next/static` y
+  `/media/`) para que funcionen sin conexión. Eso último no se probó.
+- **Código** en `src/components/virtual/animaciones/cuerpo3d/`: `motor.ts` (escena,
+  agua, estela, cámaras y resaltado de músculos), `rig.ts` (port de `Rig.solve` del
+  modelo: articulaciones intermedias, ritmo del hombro, clavícula que sigue a la
+  escápula) y `movimientos.ts` (ángulos por fase con interpolación Hermite monótona y
+  periódica, y los músculos de cada fase). Lo monta `Escena3D.tsx`; `index.tsx`
+  suma el selector 3D/2D, la leyenda y el crédito. Cada motor crea su propio
+  `<canvas>`: con uno compartido, el doble montaje de StrictMode perdía el contexto
+  WebGL.
+- **Músculos por rol** en cada fase (impulsa / ayuda / estabiliza). En la versión
+  liviana los músculos profundos solo se ven a través de los "parches" de la piel,
+  así que el motor aplica la regla del modelo (`docs/INTEGRATION.md`): un parche
+  toma el rol más fuerte entre la pieza que lo cubre y las que tiene debajo.
+- **Agua:** a ras de la espalda, con la "ola de proa" (el hueco que abre la cabeza
+  al avanzar) modelada fija. Al respirar la cara gira 86° y la boca queda a ras del
+  hueco (su centro, unos 2 cm por debajo); la estela que sale de la boca muestra
+  hacia dónde mira.
+- **`scripts/cuerpo3d.mjs`** (`node scripts/cuerpo3d.mjs [carpeta dist del modelo]`):
+  con un build del modelo copia el GLB y su aviso de licencia, recorta la metadata y
+  prueba `rig.ts` contra los datos de referencia del build (`ports.json`: 29 poses,
+  peor diferencia 0.0001°; la prueba detecta quitar el ritmo del hombro, la
+  clavícula o las articulaciones intermedias, o invertir un eje). Siempre revisa
+  que los movimientos usen articulaciones, rotaciones y grupos musculares que
+  existan y que ningún ángulo pase los límites del modelo en ningún instante del
+  ciclo (más allá, la malla se rompe).
+- **CSP:** `script-src` suma `'wasm-unsafe-eval'` (`next.config.mjs`): el GLB viene
+  comprimido con meshopt y se descomprime con WebAssembly. Solo habilita compilar
+  WASM; `eval()` sigue bloqueado.
+- **Construir el modelo en Windows** (el repo del modelo apunta a macOS y Linux):
+  Python, Blender (`bpy`) y unos 143 MB de BodyParts3D. Hubo que proteger `fcntl` y
+  `os.nice` (no existen en Windows), correr gltf-transform como `node cli.js` y
+  correr el paso de Blender en un proceso aparte, porque `bpy` y `pxr` traen DLL que
+  chocan (`tbb12.dll`, `usd_ms.dll`). Además, DBCLS volvió a publicar el archivo de
+  BodyParts3D el 2026-11-20 (142,717,267 bytes, sha256 `ac7d9ab0b3d7…4793`) y el
+  checksum fijado en `sources.py` del modelo ya no coincide: se fijó el nuevo en la
+  copia local. Por esos parches el build queda marcado `"modified": true`.
+
+**Verificado:** `tsc` limpio y `next build` 47/47 páginas. En el navegador (dev, modo
+demo): las 3 animaciones en 3D con las 4 cámaras, el paso a 2D, sin WebGL (cae a
+2D con el aviso), móvil a 375 px y "reducir movimiento" (arranca en pausa). En
+producción (`next start`): el CSP real deja instanciar WebAssembly (la misma
+llamada que usa el decodificador) y bloquea `eval()`, y los archivos del modelo se
+sirven con su tipo. **Sin verificar:** las poses y los músculos de cada fase salen
+de la técnica descrita, sin un entrenador (**falta su revisión**), y la animación
+3D en producción con un alumno real (`next start` no tiene usuarios demo).
+
 ---
 
 ## 7. Pendientes actuales (post-auditoría 2026-08-21)
+
+- [ ] **Animaciones 3D (6.19): revisión de un entrenador.** Que un entrenador vea
+  las 3 animaciones y corrija las poses (alto del codo, rolido, profundidad de la
+  patada, giro de la cabeza al respirar) y los músculos de cada fase, en
+  `cuerpo3d/movimientos.ts`; después, `node scripts/cuerpo3d.mjs` revisa que los
+  ángulos nuevos no pasen los límites del modelo.
+- [ ] **Service worker: el video de portada del login no carga con el SW activo.**
+  Encontrado de paso el 2026-12-04, viene de 843b913: el `<video>` pide por rangos,
+  el servidor responde 206, `cache.put` rechaza las respuestas parciales y
+  `staleWhileRevalidate` devuelve 504 (`public/sw.js`). Con el SW instalado,
+  `/media/hero-horizontal.mp4` queda en 504 y solo se ve el póster.
 
 - [ ] **Zona Virtual (6.19): desplegar reglas e índices y probar con Firebase real.**
   Las reglas ya pasan 399 pruebas en el emulador (`npm run test:rules`), pero los 2

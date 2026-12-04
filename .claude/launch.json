@@ -7,6 +7,13 @@
       "runtimeArgs": ["run", "dev"],
       "cwd": "faros-app",
       "port": 3000
+    },
+    {
+      "name": "faros-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "start", "--", "-p", "3001"],
+      "cwd": "faros-app",
+      "port": 3001
     }
   ]
 }
