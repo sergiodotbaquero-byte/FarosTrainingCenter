@@ -16,7 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Rig, type ArticulacionMeta, type DriversMeta } from './rig'
-import { angulosEn, separarLado, type Movimiento3D, type Rol, type RolesFase, type Vista } from './movimientos'
+import { BORDE, angulosEn, pelvisEn, separarLado, type Movimiento3D, type Rol, type RolesFase, type Vista } from './movimientos'
 
 type RGB = [number, number, number]
 
@@ -171,9 +171,19 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
   const rig = new Rig(meta.joints, meta.drivers)
   const huesos = rig.nombres.map((n) => gltf.scene.getObjectByName(n) ?? null)
   const pares = new Set(rig.nombres.filter((n) => n.endsWith('_r') && rig.index.has(n.slice(0, -2) + '_l')).map((n) => n.slice(0, -2)))
+  const pelvis = gltf.scene.getObjectByName('pelvis')
+  const _pel = new THREE.Vector3()
   const aplicar = (t: number) => {
     const q = rig.solve(angulosEn(mov, t, pares, meta.chains))
     q.forEach((rot, i) => huesos[i]?.quaternion.copy(rot))
+    const destino = pelvisEn(mov, t)
+    if (destino && pelvis) {
+      // Salidas y virajes: el cuerpo se mueve entero, con la pelvis donde dice el trayecto.
+      figura.position.set(0, 0, 0)
+      figura.updateMatrixWorld(true)
+      pelvis.getWorldPosition(_pel)
+      figura.position.set(-_pel.x, destino.y - _pel.y, destino.z - _pel.z)
+    }
     figura.updateMatrixWorld(true)
   }
 
@@ -182,13 +192,20 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
   // la cabeza (con el agua plana la boca quedaría ~15 cm bajo la superficie). Fija: el nadador no avanza en la escena.
   aplicar(0)
   const cabeza = gltf.scene.getObjectByName('head')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0, 0, 0.58)
+  // De espaldas el cuerpo flota más alto respecto de su centro y la cara ya está fuera: agua más alta y plana.
+  const nivel = mov.agua?.nivel ?? NIVEL_AGUA
+  const conOla = mov.agua?.ola ?? true
   const altura = (x: number, z: number) => {
+    if (!conOla) return nivel
     const lado = (x / 0.3) ** 2
-    return NIVEL_AGUA
+    return nivel
       - 0.12 * Math.exp(-lado - ((z - cabeza.z + 0.05) / 0.32) ** 2)
       + 0.035 * Math.exp(-lado - ((z - cabeza.z - 0.38) / 0.12) ** 2)
   }
-  const superficie = new THREE.PlaneGeometry(LADO_AGUA, LADO_AGUA, 120, 120).rotateX(-Math.PI / 2)
+  // Con borde el agua empieza en la pared (z = 0) y se alarga hacia donde se nada.
+  const [z0, z1] = mov.borde ? [0, 2 * LADO_AGUA] : [-LADO_AGUA / 2, LADO_AGUA / 2]
+  const x0 = -LADO_AGUA / 2, x1 = LADO_AGUA / 2, tramo = LADO_AGUA / 120
+  const superficie = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 120, 120).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2)
   const vertices = superficie.attributes.position
   for (let i = 0; i < vertices.count; i++) vertices.setY(i, altura(vertices.getX(i), vertices.getZ(i)))
   superficie.computeVertexNormals()
@@ -196,17 +213,18 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
     color: '#3987e5', transparent: true, opacity: 0.3, roughness: 0.3, metalness: 0, side: THREE.DoubleSide, depthWrite: false,
   }))
   const lineas: number[] = []        // retícula cada 50 cm, pegada a la superficie
-  const borde = LADO_AGUA / 2, tramo = LADO_AGUA / 120
-  for (let a = -borde; a <= borde + 1e-6; a += 0.5) {
-    for (let b = -borde; b < borde - 1e-6; b += tramo) {
-      lineas.push(a, altura(a, b), b, a, altura(a, b + tramo), b + tramo, b, altura(b, a), a, b + tramo, altura(b + tramo, a), a)
-    }
+  for (let a = x0; a <= x1 + 1e-6; a += 0.5) {
+    for (let b = z0; b < z1 - 1e-6; b += tramo) lineas.push(a, altura(a, b), b, a, altura(a, b + tramo), b + tramo)
+  }
+  for (let a = z0; a <= z1 + 1e-6; a += 0.5) {
+    for (let b = x0; b < x1 - 1e-6; b += tramo) lineas.push(b, altura(b, a), a, b + tramo, altura(b + tramo, a), a)
   }
   const reticula = new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lineas, 3)),
     new THREE.LineBasicMaterial({ color: '#3987e5', transparent: true, opacity: 0.22 }),
   )
   escena.add(agua, reticula)
+  if (mov.borde) escena.add(bordePiscina(mov.borde === 'poyete'))
 
   // Estela: la trayectoria completa de la punta de la mano (o del pie, o la boca) a lo largo del ciclo, y un punto que
   // la recorre. Los huesos no tienen rotación en reposo, así que su espacio local es el del cuerpo de pie.
@@ -229,7 +247,11 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
     for (const h of huesos) if (h) caja.expandByPoint(h.getWorldPosition(_p))
     if (punta) puntos.push(punta.getWorldPosition(new THREE.Vector3()))
   }
-  const objetivo = new THREE.Vector3(0, -0.15, caja.getCenter(_p).z)
+  // Salidas y virajes: la cámara sigue a la pelvis, algo más lejos para que entre el borde.
+  const sigue = (t: number) => { const p = pelvisEn(mov, t); return p && new THREE.Vector3(0, p.y, p.z) }
+  const objetivo = sigue(0) ?? new THREE.Vector3(0, nivel - 0.2, caja.getCenter(_p).z)
+  const lejos = mov.trayecto ? 1.5 : 1
+  const vistaDe = (v: Vista) => VISTAS[v].clone().multiplyScalar(lejos)
   if (punta) {
     const linea = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(puntos),
@@ -241,7 +263,7 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
 
   // ── Cámara ──
   const camara = new THREE.PerspectiveCamera(35, 16 / 9, 0.05, 50)
-  camara.position.copy(objetivo).add(VISTAS[mov.vista])
+  camara.position.copy(objetivo).add(vistaDe(mov.vista))
   const controles = new OrbitControls(camara, canvas)
   controles.target.copy(objetivo)
   controles.enablePan = false
@@ -275,6 +297,14 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
     pose(t) {
       aplicar(t)
       if (punta) punta.getWorldPosition(marca.position)
+      const nuevo = sigue(t)
+      if (nuevo) {
+        const paso = nuevo.clone().sub(objetivo)
+        objetivo.copy(nuevo)
+        camara.position.add(paso)
+        controles.target.add(paso)
+        controles.update()
+      }
       dibujar()
     },
     resaltar(roles) {
@@ -294,7 +324,7 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
       dibujar()
     },
     vista(v) {
-      camara.position.copy(objetivo).add(VISTAS[v])
+      camara.position.copy(objetivo).add(vistaDe(v))
       controles.target.copy(objetivo)
       controles.update()
       dibujar()
@@ -316,6 +346,38 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
       canvas.remove()
     },
   }
+}
+
+// Pared del fondo con su T, borde de la piscina y, en las salidas, el poyete con su placa inclinada y el agarre de
+// espalda. Medidas en BORDE (movimientos.ts), las mismas que usan los movimientos para apoyar pies y manos.
+function bordePiscina(conPoyete: boolean): THREE.Group {
+  const g = new THREE.Group()
+  const caja = (ancho: number, alto: number, largo: number, color: string, x: number, y: number, z: number, padre: THREE.Object3D = g) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, largo), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }))
+    m.position.set(x, y, z)
+    padre.add(m)
+  }
+  const { piso, fondo, poyete: p, placa, agarre } = BORDE
+  caja(LADO_AGUA, piso - fondo, 3, '#2b3540', 0, (piso + fondo) / 2, -1.5)
+  caja(0.25, piso - fondo, 0.01, '#0a0d10', 0, (piso + fondo) / 2, 0.006)          // la T de la pared
+  caja(0.5, 0.25, 0.01, '#0a0d10', 0, -0.3, 0.006)
+  if (!conPoyete) return g
+  caja(0.4, p.alto - 0.05 - piso, 0.56, '#9aa3ab', 0, (p.alto - 0.05 + piso) / 2, -0.3)
+  const plataforma = new THREE.Group()                // gira sobre el borde de adelante: atrás queda más alta
+  plataforma.position.set(0, p.alto, 0)
+  plataforma.rotation.x = THREE.MathUtils.degToRad(p.inclinacion)
+  caja(p.ancho, 0.05, p.largo, '#cfd5db', 0, -0.025, -p.largo / 2, plataforma)
+  const cuna = new THREE.Group()
+  cuna.position.set(0, 0, -placa.desde)
+  cuna.rotation.x = THREE.MathUtils.degToRad(placa.angulo)
+  caja(p.ancho * 0.9, 0.025, placa.largo, '#cfd5db', 0, 0.0125, -placa.largo / 2, cuna)
+  plataforma.add(cuna)
+  g.add(plataforma)
+  const barra = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.45), new THREE.MeshStandardMaterial({ color: '#cfd5db' }))
+  barra.rotation.z = Math.PI / 2
+  barra.position.set(0, agarre.y, agarre.z)
+  g.add(barra)
+  return g
 }
 
 function mezclar(a: RGB, b: RGB, f: number): RGB {

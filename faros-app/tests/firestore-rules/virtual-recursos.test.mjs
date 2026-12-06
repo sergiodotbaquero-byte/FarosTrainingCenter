@@ -59,7 +59,11 @@ describe('lectura', () => {
 // ── Creación ────────────────────────────────────────────────
 
 const CATEGORIAS = ['libre', 'espalda', 'pecho', 'mariposa', 'combinado', 'tecnica', 'respiracion', 'fuerza', 'movilidad']
-const ANIMACIONES = ['brazada-crol', 'patada-aleteo', 'respiracion-bilateral']
+const ANIMACIONES = [
+  'brazada-crol', 'patada-aleteo', 'respiracion-bilateral', 'brazada-espalda', 'patada-espalda',
+  'brazada-pecho', 'patada-pecho', 'brazada-mariposa', 'patada-mariposa',
+  'salida-poyete', 'salida-espalda', 'viraje-voltereta', 'viraje-abierto',
+]
 
 const VALIDOS = [
   ['un enlace https', enlace()],

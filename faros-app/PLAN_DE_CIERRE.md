@@ -900,15 +900,83 @@ sirven con su tipo. **Sin verificar:** las poses y los músculos de cada fase sa
 de la técnica descrita, sin un entrenador (**falta su revisión**), y la animación
 3D en producción con un alumno real (`next start` no tiene usuarios demo).
 
+**Técnica revisada y 6 ejercicios nuevos (2026-12-05).** Se contrastó cada
+movimiento con estudios y guías de natación, y la biblioteca pasa de 3 a 9
+animaciones. Las fuentes van citadas en los comentarios de `cuerpo3d/movimientos.ts`.
+
+- **Crol corregido:** el brazo se rehízo por cinemática inversa sobre la técnica
+  medida en velocistas (McCabe, Sanders y Psycharakis 2015, tabla 1): codo ~33° en
+  el agarre y ~70° bajo el hombro, mano ~60 cm bajo el agua, casi estirado al
+  final y codo ~25 cm sobre el agua en el recobro. El rolido pasó a hombros ~50° y
+  cadera ~20° a cada lado (antes ~43° y 35°). La patada de 6 tiempos va en
+  diagonal (baja la pierna contraria a la mano que entra) y al respirar los hombros
+  ruedan 8° más y la cara gira 92°.
+- **Nuevos:** brazada y patada de espalda, brazada y patada de pecho, brazada de
+  mariposa y patada de delfín, con fases, textos y músculos por rol. Los brazos
+  salen de cinemática inversa sobre la trayectoria de los dedos, el codo y la palma
+  que describen las fuentes (script de trabajo, no está en el repo). Las piernas y el
+  tronco van a mano con los ángulos publicados: Kippenhan 2001 en la patada de pecho
+  (cadera a 55° de flexión y 30° de abertura al empezar la patada, ~25° al final del
+  barrido hacia abajo) y 0.5 m de amplitud en la de delfín. Salidas, virajes y
+  combinado quedan fuera: piden mover el cuerpo entero y la pared.
+- **Agua:** `Movimiento3D.agua` fija la altura y si hay ola de proa. Boca arriba el
+  agua sube a 0.19 m, sin ola, con la cara fuera y el agua bajo las orejas.
+- **2D calculado:** las 6 nuevas no tienen dibujo a mano. `scripts/cuerpo3d.mjs`
+  calcula con el mismo rig su silueta lateral en 32 instantes
+  (`animaciones/siluetas.json`, 32 KB) y `escenaSilueta()` (`escenas.tsx`) la
+  interpola y la dibuja: es la miniatura de la biblioteca y el respaldo sin WebGL.
+  **Hay que correr el script cada vez que cambia un movimiento.**
+- **Registro:** `AnimacionId` (`tipos.ts`), la lista de `firestore.rules` y la de
+  sus pruebas, `RECURSOS_INCLUIDOS` (categorías espalda, pecho y mariposa) e
+  `index.tsx`.
+
+**Verificado (2026-12-05):** `tsc` limpio, `next build` 47/47, reglas 405/405 y
+`node scripts/cuerpo3d.mjs` (los 9 movimientos dentro de los límites del modelo).
+En el navegador (dev, modo demo): las 6 nuevas en 3D con su fase, texto y músculos,
+el 2D de espalda, pecho y mariposa, y las miniaturas. **Sin verificar:** las 4
+cámaras, el móvil y el equipo sin WebGL con las nuevas, y la revisión de un
+entrenador.
+
+**Salidas y virajes (2026-12-06).** 4 animaciones más (13 en total): salida de
+poyete, salida de espalda, viraje de voltereta y viraje abierto. El viraje de
+espalda queda pendiente.
+
+- **Motor:** `Movimiento3D.trayecto` da la posición de la pelvis (y, z) en el
+  tiempo y vuelve la animación de una sola vez (las pistas no dan la vuelta), y
+  `borde` dibuja la pared (con la T) o la pared con el poyete. Las medidas están en
+  `BORDE` (`movimientos.ts`): borde de adelante a 0.65 m del agua (regla 0.5–0.75),
+  plataforma a 8° (máx. 10°) y placa a 30° de la plataforma (OSB11); el agarre de
+  espalda y la T van a ojo. La cámara sigue a la pelvis, 1.5 veces más lejos.
+- **Tiempos reales:** salida de poyete 3.2 s (0.72 s en el poyete y ~4.3 m/s al
+  despegar, Frontiers 2023; vuelo 0.3 s), salida de espalda 3.0 s (suelta ~0.55 s
+  tras la señal, despega 0.21 s después y vuela ~0.17 s, de Jesus 2015), virajes
+  3.2 s. A 1× se ven a media velocidad.
+- **Cómo se hicieron:** cinemática inversa con contactos fijos (pies y manos sobre
+  el poyete, el agarre o la pared) en un script de trabajo que no está en el repo.
+  Quedan roces de 4–8 cm (la punta del pie con el borde del poyete al despegar, la
+  mano al soltar en el viraje abierto, la punta del pie al llegar a la pared).
+- **2D:** el script ahora corre el cuerpo con su trayecto, achica la escala si el
+  recorrido no cabe y guarda la pared y el poyete (`siluetas.json`, 75 KB). La
+  estela sigue a la pelvis, sin resaltar brazos ni piernas.
+- **Registro:** igual que las anteriores; categoría técnica, y espalda la salida
+  de espalda.
+
+**Verificado (2026-12-06):** `tsc` limpio, `next build` 47/47, reglas 409/409,
+`node scripts/cuerpo3d.mjs` (13 movimientos dentro de los límites) y, en el
+navegador, la salida de poyete en 3D y 2D y el viraje de voltereta en 3D. **Sin
+verificar:** las otras dos en el navegador, el móvil, y la revisión de un
+entrenador.
+
 ---
 
 ## 7. Pendientes actuales (post-auditoría 2026-08-21)
 
 - [ ] **Animaciones 3D (6.19): revisión de un entrenador.** Que un entrenador vea
-  las 3 animaciones y corrija las poses (alto del codo, rolido, profundidad de la
-  patada, giro de la cabeza al respirar) y los músculos de cada fase, en
-  `cuerpo3d/movimientos.ts`; después, `node scripts/cuerpo3d.mjs` revisa que los
-  ángulos nuevos no pasen los límites del modelo.
+  las 13 animaciones (incluidas salidas y virajes) y corrija las poses (alto del codo, rolido, profundidad de la
+  patada, giro de la cabeza al respirar, ritmo de pecho y mariposa) y los músculos
+  de cada fase, en `cuerpo3d/movimientos.ts`; después, `node scripts/cuerpo3d.mjs`
+  revisa que los ángulos nuevos no pasen los límites del modelo y rehace las
+  siluetas 2D.
 - [x] ~~Service worker: el video de portada del login no carga con el SW activo~~ —
   corregido 2026-12-04. Venía de 843b913: el `<video>` pide por rangos, el servidor
   responde 206, `cache.put` rechaza las respuestas parciales y `staleWhileRevalidate`

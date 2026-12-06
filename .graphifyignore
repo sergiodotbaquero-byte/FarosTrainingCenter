@@ -6,3 +6,4 @@ graphify-out/
 node_modules/
 .next/
 faros-app/public/
+faros-app/src/components/virtual/animaciones/siluetas.json

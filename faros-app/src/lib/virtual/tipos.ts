@@ -70,7 +70,12 @@ export type CategoriaRecurso =
 
 export type NivelRecurso = 'basico' | 'intermedio' | 'avanzado'
 export type TipoRecurso = 'enlace' | 'animacion'
-export type AnimacionId = 'brazada-crol' | 'patada-aleteo' | 'respiracion-bilateral'
+export type AnimacionId =
+  | 'brazada-crol' | 'patada-aleteo' | 'respiracion-bilateral'
+  | 'brazada-espalda' | 'patada-espalda'
+  | 'brazada-pecho' | 'patada-pecho'
+  | 'brazada-mariposa' | 'patada-mariposa'
+  | 'salida-poyete' | 'salida-espalda' | 'viraje-voltereta' | 'viraje-abierto'
 
 export interface RecursoVirtual {
   id: string

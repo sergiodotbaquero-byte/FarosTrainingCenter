@@ -7,16 +7,20 @@
 // (0.5×), arrastrar para ir a cualquier punto del ciclo y rótulo de la
 // fase actual. Con "reducir movimiento" activado en el sistema arranca
 // en pausa. Cada una se ve en 3D (modelo anatómico, Escena3D) con el
-// dibujo 2D como respaldo y como alternativa. Para agregar una: escena
-// en escenas.tsx, movimiento en cuerpo3d/movimientos.ts, entrada aquí,
-// id en AnimacionId (tipos.ts) y en la lista de firestore.rules.
+// dibujo 2D como respaldo y como alternativa. Para agregar una:
+// movimiento en cuerpo3d/movimientos.ts, escena en escenas.tsx (a mano o
+// con escenaSilueta, después de correr scripts/cuerpo3d.mjs), entrada
+// aquí, id en AnimacionId (tipos.ts), en la lista de firestore.rules y en
+// la de tests/firestore-rules/virtual-recursos.test.mjs.
 // ============================================================
 
 import { useEffect, useState, type ReactElement } from 'react'
 import { Icono } from '../ui'
 import {
-  EscenaBrazadaCrol, EscenaPatada, EscenaRespiracion,
-  FASES_BRAZADA, FASES_PATADA, FASES_RESPIRACION, type FaseAnimacion,
+  EscenaBrazadaCrol, EscenaPatada, EscenaRespiracion, escenaSilueta,
+  FASES_BRAZADA, FASES_PATADA, FASES_RESPIRACION, FASES_BRAZADA_ESPALDA, FASES_PATADA_ESPALDA,
+  FASES_BRAZADA_PECHO, FASES_PATADA_PECHO, FASES_BRAZADA_MARIPOSA, FASES_PATADA_MARIPOSA,
+  FASES_SALIDA_POYETE, FASES_SALIDA_ESPALDA, FASES_VIRAJE_VOLTERETA, FASES_VIRAJE_ABIERTO, type FaseAnimacion,
 } from './escenas'
 import { CREDITO_MODELO, Escena3D, LeyendaMusculos } from './Escena3D'
 import { MOVIMIENTOS } from './cuerpo3d/movimientos'
@@ -35,6 +39,47 @@ export const ANIMACIONES: Record<AnimacionId, DefAnimacion> = {
   'brazada-crol':          { nombre: 'Ciclo de brazada de crol', duracionMs: 4200, fases: FASES_BRAZADA, Escena: EscenaBrazadaCrol, tMiniatura: 0.4 },
   'patada-aleteo':         { nombre: 'Patada de aleteo', duracionMs: 1400, fases: FASES_PATADA, Escena: EscenaPatada, tMiniatura: 0.12 },
   'respiracion-bilateral': { nombre: 'Respiración bilateral cada 3 brazadas', duracionMs: 9000, fases: FASES_RESPIRACION, Escena: EscenaRespiracion, tMiniatura: 0.07 },
+  'brazada-espalda': {
+    nombre: 'Ciclo de brazada de espalda', duracionMs: 4400, fases: FASES_BRAZADA_ESPALDA, tMiniatura: 0.75,
+    Escena: escenaSilueta('brazada-espalda', FASES_BRAZADA_ESPALDA, 'Vista lateral · boca arriba, el nadador avanza →'),
+  },
+  'patada-espalda': {
+    nombre: 'Patada de espalda', duracionMs: 1400, fases: FASES_PATADA_ESPALDA, tMiniatura: 0.25,
+    Escena: escenaSilueta('patada-espalda', FASES_PATADA_ESPALDA, 'Vista lateral · boca arriba, brazos estirados atrás'),
+  },
+  'brazada-pecho': {
+    nombre: 'Ciclo de brazada de pecho', duracionMs: 3200, fases: FASES_BRAZADA_PECHO, tMiniatura: 0.3,
+    Escena: escenaSilueta('brazada-pecho', FASES_BRAZADA_PECHO, 'Vista lateral · brazada, respiración, patada y deslizamiento →'),
+  },
+  'patada-pecho': {
+    nombre: 'Patada de pecho', duracionMs: 2400, fases: FASES_PATADA_PECHO, tMiniatura: 0.25,
+    Escena: escenaSilueta('patada-pecho', FASES_PATADA_PECHO, 'Vista lateral · patada con brazos al frente'),
+  },
+  'brazada-mariposa': {
+    nombre: 'Ciclo de brazada de mariposa', duracionMs: 3200, fases: FASES_BRAZADA_MARIPOSA, tMiniatura: 0.9,
+    Escena: escenaSilueta('brazada-mariposa', FASES_BRAZADA_MARIPOSA, 'Vista lateral · dos patadas por brazada, el nadador avanza →'),
+  },
+  'patada-mariposa': {
+    nombre: 'Patada de delfín', duracionMs: 1300, fases: FASES_PATADA_MARIPOSA, tMiniatura: 0.1,
+    Escena: escenaSilueta('patada-mariposa', FASES_PATADA_MARIPOSA, 'Vista lateral · patada con brazos al frente'),
+  },
+  // Salidas y virajes: a 1× van a la mitad de su velocidad real (3.2 s y 3.0 s), para que se vea cada fase.
+  'salida-poyete': {
+    nombre: 'Salida de poyete', duracionMs: 6400, fases: FASES_SALIDA_POYETE, tMiniatura: 0.36,
+    Escena: escenaSilueta('salida-poyete', FASES_SALIDA_POYETE, 'Vista lateral · a media velocidad, el nadador sale →'),
+  },
+  'salida-espalda': {
+    nombre: 'Salida de espalda', duracionMs: 6000, fases: FASES_SALIDA_ESPALDA, tMiniatura: 0.38,
+    Escena: escenaSilueta('salida-espalda', FASES_SALIDA_ESPALDA, 'Vista lateral · a media velocidad, el nadador sale →'),
+  },
+  'viraje-voltereta': {
+    nombre: 'Viraje de voltereta', duracionMs: 6400, fases: FASES_VIRAJE_VOLTERETA, tMiniatura: 0.3,
+    Escena: escenaSilueta('viraje-voltereta', FASES_VIRAJE_VOLTERETA, 'Vista lateral · a media velocidad, llega ← y sale →'),
+  },
+  'viraje-abierto': {
+    nombre: 'Viraje abierto', duracionMs: 6400, fases: FASES_VIRAJE_ABIERTO, tMiniatura: 0.3,
+    Escena: escenaSilueta('viraje-abierto', FASES_VIRAJE_ABIERTO, 'Vista lateral · a media velocidad, llega ← y sale →'),
+  },
 }
 
 export const LISTA_ANIMACIONES = (Object.keys(ANIMACIONES) as AnimacionId[]).map((id) => ({ id, nombre: ANIMACIONES[id].nombre }))

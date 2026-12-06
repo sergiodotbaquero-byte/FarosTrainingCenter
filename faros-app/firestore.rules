@@ -589,7 +589,10 @@ service cloud.firestore {
         && d.nivel in ['basico', 'intermedio', 'avanzado']
         && ((d.tipo == 'enlace' && d.url != null && nuloOUrl(d.url) && d.animacionId == null)
             || (d.tipo == 'animacion' && d.url == null
-                && d.animacionId in ['brazada-crol', 'patada-aleteo', 'respiracion-bilateral']));
+                && d.animacionId in ['brazada-crol', 'patada-aleteo', 'respiracion-bilateral',
+                                   'brazada-espalda', 'patada-espalda', 'brazada-pecho', 'patada-pecho',
+                                   'brazada-mariposa', 'patada-mariposa', 'salida-poyete', 'salida-espalda',
+                                   'viraje-voltereta', 'viraje-abierto']));
     }
 
     match /virtual_recursos/{recursoId} {

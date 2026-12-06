@@ -7,9 +7,13 @@
 // (index.tsx) mueve `t` con requestAnimationFrame, así que se pueden
 // pausar, arrastrar y ver en cámara lenta. Lienzo común: 640 × 360.
 // Son diagramas didácticos, no representaciones anatómicas exactas.
+// Espalda, pecho, mariposa y sus patadas usan siluetas calculadas con el
+// esqueleto del modelo 3D (siluetas.json, de scripts/cuerpo3d.mjs).
 // ============================================================
 
 import type { ReactNode } from 'react'
+import type { AnimacionId } from '@/lib/virtual/tipos'
+import SILUETAS from './siluetas.json'
 
 type Pt = [number, number]
 
@@ -258,3 +262,176 @@ export function EscenaRespiracion({ t }: { t: number }) {
     </Lienzo>
   )
 }
+
+// ── Espalda, pecho, mariposa y sus patadas: siluetas del modelo 3D (vista lateral, la cabeza a la derecha) ──
+// scripts/cuerpo3d.mjs resuelve el mismo esqueleto que la vista 3D y guarda 32 instantes del ciclo; aquí se
+// interpola entre ellos. La técnica y sus fuentes están comentadas en cuerpo3d/movimientos.ts.
+
+interface Silueta {
+  punta: number
+  /** Salidas y virajes: no se repiten, el último cuadro es el final (t = 1). */
+  unaVez: boolean
+  /** px por metro (215 en los ciclos; menos si el recorrido no cabe) y altura del agua en el lienzo. */
+  escala: number
+  agua: number
+  cuadros: number[][]
+  estela: number[]
+  /** Pared y poyete: polígonos x, y. */
+  borde: number[][]
+}
+const DATOS = SILUETAS as Record<string, Silueta>
+
+// Índices de los puntos de cada cuadro, en el orden del script: tronco y cabeza, y brazo y pierna de cada lado.
+const TRONCO_S = [0, 1, 2, 3]
+const CABEZA_S = 4
+const CERCA = { brazo: [5, 6, 7], pierna: [8, 9, 10, 11] }
+const LEJOS = { brazo: [12, 13, 14], pierna: [15, 16, 17, 18] }
+
+function cuadroEn({ cuadros, unaVez }: Silueta, t: number): number[] {
+  const x = unaVez ? Math.min(1, Math.max(0, t)) * (cuadros.length - 1) : (((t % 1) + 1) % 1) * cuadros.length
+  const k = Math.min(Math.floor(x), cuadros.length - 1)
+  const a = cuadros[k], b = cuadros[(k + 1) % cuadros.length]
+  return unaVez && k === cuadros.length - 1 ? a : a.map((v, i) => v + (b[i] - v) * (x - k))
+}
+
+/** Recorrido de la estela entre dos instantes del ciclo, como lista de puntos para <polyline>. */
+function tramo({ estela, unaVez }: Silueta, desde: number, hasta: number): string {
+  const n = estela.length / 2 - (unaVez ? 1 : 0)
+  const pts: string[] = []
+  for (let k = Math.floor(desde * n); k <= Math.ceil(hasta * n); k++) {
+    const i = unaVez ? k : k % n
+    pts.push(`${estela[2 * i]},${estela[2 * i + 1]}`)
+  }
+  return pts.join(' ')
+}
+
+/**
+ * Escena para el registro (index.tsx): la silueta resalta en sulfuro los brazos o las piernas, según qué siga la
+ * estela. Si sigue a la pelvis (salidas y virajes) no resalta ningún miembro: la estela es el recorrido del cuerpo.
+ */
+export function escenaSilueta(id: AnimacionId, fases: FaseAnimacion[], rotulo: string) {
+  const s = DATOS[id]
+  const { punta, borde, agua } = s
+  const foco = CERCA.pierna.includes(punta) ? 'pierna' : CERCA.brazo.includes(punta) ? 'brazo' : null
+  const otro = foco === 'pierna' ? 'brazo' : 'pierna'
+  const k = Math.max(0.6, s.escala / 215)          // los trazos se achican con el dibujo, sin perderse
+  const completo = tramo(s, 0, 1)
+
+  return function EscenaSilueta({ t }: { t: number }) {
+    const c = cuadroEn(s, t)
+    const linea = (idx: number[]) => idx.map((i) => `${c[2 * i]},${c[2 * i + 1]}`).join(' ')
+    const iFase = Math.max(0, fases.findIndex((f) => t <= f.hasta))
+    const poligono = (p: number[]) => p.map((v, i) => (i % 2 ? `${v} ` : `${v},`)).join('')
+
+    return (
+      <Lienzo>
+        <rect x="0" y={agua} width="640" height={360 - agua} fill={AGUA} opacity="0.09" />
+        <line x1="0" x2="640" y1={agua} y2={agua} stroke={AGUA} strokeOpacity="0.7" strokeWidth="1.5" />
+        {borde.map((p, i) => <polygon key={i} points={poligono(p)} fill={i === 0 ? '#2b3540' : '#9aa3ab'} opacity={i === 0 ? 1 : 0.6} />)}
+
+        {/* del lado lejano al cercano; cada grupo en blanco con opacidad propia, así sus partes se funden en una silueta */}
+        <g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
+          {foco ? (
+            <>
+              <polyline points={linea(LEJOS[otro])} strokeWidth={10 * k} opacity="0.09" />
+              <polyline points={linea(LEJOS[foco])} stroke={SULFURO} strokeWidth={8 * k} opacity="0.4" />
+            </>
+          ) : (
+            <g opacity="0.09">
+              <polyline points={linea(LEJOS.brazo)} strokeWidth={10 * k} />
+              <polyline points={linea(LEJOS.pierna)} strokeWidth={10 * k} />
+            </g>
+          )}
+          <g opacity={foco ? 0.16 : 0.32}>
+            <polyline points={linea(TRONCO_S)} strokeWidth={34 * k} />
+            <polyline points={linea([TRONCO_S[3], CABEZA_S])} strokeWidth={14 * k} />
+            <circle cx={c[2 * CABEZA_S]} cy={c[2 * CABEZA_S + 1]} r={21 * k} fill="#fff" stroke="none" />
+            <polyline points={linea(CERCA[otro])} strokeWidth={12 * k} />
+            {!foco && <polyline points={linea(CERCA.brazo)} strokeWidth={12 * k} />}
+          </g>
+          <polyline points={completo} stroke={GUIA} strokeWidth="2" />
+          <polyline points={tramo(s, iFase > 0 ? fases[iFase - 1].hasta : 0, fases[iFase].hasta)} stroke={SULFURO} strokeWidth="3.5" />
+          {foco && <polyline points={linea(CERCA[foco])} stroke={SULFURO} strokeWidth={10 * k} opacity="0.9" />}
+        </g>
+        <circle cx={c[2 * punta]} cy={c[2 * punta + 1]} r={foco ? 8 : 6} fill={SULFURO} stroke="#0c0c0c" strokeWidth="2" />
+
+        <text x="20" y="34" fill="rgba(255,255,255,0.55)" fontSize="13">{rotulo}</text>
+      </Lienzo>
+    )
+  }
+}
+
+export const FASES_BRAZADA_ESPALDA: FaseAnimacion[] = [
+  { hasta: 0.2, nombre: 'Entrada y agarre', texto: 'El brazo entra estirado en línea con el hombro (a las 11 o a la 1 de un reloj), con el meñique primero. El cuerpo rota hacia ese lado y la mano baja a buscar agua firme.' },
+  { hasta: 0.35, nombre: 'Tirón', texto: 'Con la palma hacia los pies, el codo se dobla hasta unos 90° apuntando al fondo y el brazo lleva el agua hacia atrás junto al costado.' },
+  { hasta: 0.52, nombre: 'Empuje', texto: 'El codo se extiende y la mano termina empujando el agua hacia abajo, junto al muslo. El hombro de ese lado empieza a salir.' },
+  { hasta: 1.0, nombre: 'Recobro', texto: 'El brazo sale estirado con el pulgar primero, pasa vertical sobre el hombro y gira la palma hacia afuera para entrar con el meñique. La cabeza no se mueve: el agua queda justo bajo las orejas.' },
+]
+
+export const FASES_PATADA_ESPALDA: FaseAnimacion[] = [
+  { hasta: 0.5, nombre: 'La pierna visible baja', texto: 'Baja casi estirada desde la cadera, relajada, mientras la otra patea hacia arriba: las piernas siempre van en sentidos opuestos.' },
+  { hasta: 1.0, nombre: 'La pierna visible patea hacia arriba', texto: 'La rodilla se dobla apenas y la pierna sube como un látigo, con el empeine hacia la superficie: esta es la parte que impulsa. Los dedos rozan la superficie y las rodillas no salen.' },
+]
+
+export const FASES_BRAZADA_PECHO: FaseAnimacion[] = [
+  { hasta: 0.12, nombre: 'Barrido afuera', texto: 'Desde los brazos estirados al frente, las palmas giran hacia afuera y las manos se separan un poco más que el ancho de los hombros.' },
+  { hasta: 0.32, nombre: 'Barrido adentro y respiración', texto: 'Con los codos altos, a la altura de los hombros, las manos barren hacia adentro hasta juntarse bajo el mentón. El pecho sube y la boca sale a respirar.' },
+  { hasta: 0.42, nombre: 'Recobro', texto: 'Las manos se estiran juntas al frente, cerca de la superficie, y la cabeza vuelve al agua. Mientras tanto los talones suben hacia los glúteos.' },
+  { hasta: 0.56, nombre: 'Patada', texto: 'Con los brazos ya estirados, los pies en flex y con las puntas hacia afuera empujan el agua hacia atrás en un semicírculo, hasta juntar las piernas.' },
+  { hasta: 1.0, nombre: 'Deslizamiento', texto: 'Cuerpo estirado y alineado, cabeza entre los brazos: se aprovecha el impulso. El orden de cada ciclo es tirar, respirar, patear y deslizar.' },
+]
+
+export const FASES_PATADA_PECHO: FaseAnimacion[] = [
+  { hasta: 0.25, nombre: 'Recobro', texto: 'Los talones suben hacia los glúteos con la cadera doblada a medias y las rodillas algo más separadas que los hombros. Los pies se ponen en flex, con las puntas hacia afuera.' },
+  { hasta: 0.39, nombre: 'Patada', texto: 'Las plantas y la cara interna de las piernas empujan el agua hacia atrás en un semicírculo rápido; al final las piernas se juntan estiradas y los pies se estiran.' },
+  { hasta: 1.0, nombre: 'Deslizamiento', texto: 'Piernas juntas y estiradas, brazos al frente: mantén la línea y deja que el cuerpo avance antes del siguiente recobro.' },
+]
+
+export const FASES_BRAZADA_MARIPOSA: FaseAnimacion[] = [
+  { hasta: 0.12, nombre: 'Entrada y primera patada', texto: 'Las dos manos entran a la vez, al ancho de los hombros y con los pulgares primero. Al mismo tiempo llega la primera patada y la cadera sube.' },
+  { hasta: 0.28, nombre: 'Agarre', texto: 'Las manos se abren un poco y bajan con el codo alto, cerca de 90°, para apoyar el antebrazo en el agua.' },
+  { hasta: 0.45, nombre: 'Barrido adentro', texto: 'Las manos tiran hacia atrás y se acercan bajo el pecho, con los codos siempre por encima de las manos.' },
+  { hasta: 0.6, nombre: 'Empuje, segunda patada y respiración', texto: 'Las manos empujan hasta los muslos mientras llega la segunda patada. La barbilla sale hacia adelante para respirar, sin levantar de más la cabeza.' },
+  { hasta: 1.0, nombre: 'Recobro', texto: 'Los brazos vuelven al frente por el aire, estirados y bajos, cerca de la superficie. La cabeza entra al agua antes que las manos.' },
+]
+
+export const FASES_PATADA_MARIPOSA: FaseAnimacion[] = [
+  { hasta: 0.25, nombre: 'Patada hacia abajo', texto: 'Las dos piernas juntas extienden la rodilla de golpe, con los empeines estirados y un poco hacia adentro; la cadera sube como respuesta.' },
+  { hasta: 0.78, nombre: 'Subida', texto: 'Las piernas suben casi estiradas desde la cadera mientras la cadera baja: la ondulación nace en el tronco, no solo en las rodillas.' },
+  { hasta: 1.0, nombre: 'Preparación', texto: 'Las rodillas se doblan y los talones suben hasta cerca de la superficie, listos para la siguiente patada.' },
+]
+
+// ── Salidas y virajes (una sola vez, no un ciclo; tiempos reales en cuerpo3d/movimientos.ts) ──
+
+export const FASES_SALIDA_POYETE: FaseAnimacion[] = [
+  { hasta: 0.094, nombre: 'A sus puestos', texto: 'Un pie adelante con los dedos agarrando el borde y el otro atrás en la placa inclinada. Las manos sujetan el borde, la cadera alta y la mirada abajo, quieto hasta la señal.' },
+  { hasta: 0.319, nombre: 'Impulso', texto: 'Las manos tiran del borde y sueltan, los brazos se lanzan al frente y el pie de atrás empuja primero. El de adelante termina de estirar la pierna y despega en menos de tres cuartos de segundo.' },
+  { hasta: 0.413, nombre: 'Vuelo', texto: 'Cuerpo estirado en flecha, brazos junto a las orejas. El cuerpo gira hacia adelante en el aire y la cadera se cierra apenas para que todo entre por el mismo punto.' },
+  { hasta: 0.756, nombre: 'Entrada y deslizamiento', texto: 'Entran las manos, la cabeza, la cadera y las piernas por un solo agujero. El cuerpo baja a menos de un metro, se endereza y se desliza en flecha sin perder la velocidad.' },
+  { hasta: 1.0, nombre: 'Patadas de delfín', texto: 'Cuando la velocidad baja hasta la del nado, empiezan las patadas de delfín bajo el agua, rápidas y cortas, antes de salir a nadar.' },
+]
+
+export const FASES_SALIDA_ESPALDA: FaseAnimacion[] = [
+  { hasta: 0.1, nombre: 'Posición de salida', texto: 'En el agua mirando a la pared, las manos en el agarre del poyete y los pies apoyados en la pared, separados al ancho de la cadera. Codos doblados y cuerpo recogido cerca de la pared.' },
+  { hasta: 0.283, nombre: 'Señal', texto: 'La cabeza va hacia atrás y el pecho se abre todavía agarrado; las manos sueltan cerca de medio segundo después de la señal.' },
+  { hasta: 0.353, nombre: 'Lanzamiento y empuje', texto: 'Los brazos se lanzan atrás por encima de la cabeza mientras las piernas empujan la pared con fuerza. La cadera sube por encima del agua.' },
+  { hasta: 0.41, nombre: 'Vuelo arqueado', texto: 'La espalda se arquea sobre el agua con los brazos en flecha. Entran primero las manos y después la cabeza, la espalda, la cadera y las piernas.' },
+  { hasta: 0.683, nombre: 'Entrada y deslizamiento', texto: 'El cuerpo sigue la curva por el mismo agujero, se endereza bajo el agua y se desliza boca arriba en flecha.' },
+  { hasta: 1.0, nombre: 'Patadas de delfín', texto: 'Patadas de delfín boca arriba, con la rodilla hacia la superficie, antes de salir a nadar espalda.' },
+]
+
+export const FASES_VIRAJE_VOLTERETA: FaseAnimacion[] = [
+  { hasta: 0.156, nombre: 'Llegada', texto: 'Llega nadando sin frenar. La última brazada termina con la mano junto al muslo y los dos brazos quedan al costado, a un metro y medio o dos de la pared.' },
+  { hasta: 0.344, nombre: 'Voltereta', texto: 'Barbilla al pecho y una patada de delfín pequeña: la cadera sube y el cuerpo voltea hacia adelante en bolita, con las rodillas al pecho y los talones a los glúteos.' },
+  { hasta: 0.494, nombre: 'Apoyo y empuje', texto: 'Los pies llegan a la pared boca arriba, un poco por debajo de la superficie, con las rodillas dobladas y los brazos ya estirados sobre la cabeza. Las piernas empujan fuerte en flecha.' },
+  { hasta: 0.75, nombre: 'Deslizamiento y giro', texto: 'Se desliza en flecha bajo el agua y gira el cuerpo de boca arriba a boca abajo mientras avanza, sin perder la línea.' },
+  { hasta: 1.0, nombre: 'Patadas y salida', texto: 'Patadas bajo el agua hasta salir a nadar con la primera brazada.' },
+]
+
+export const FASES_VIRAJE_ABIERTO: FaseAnimacion[] = [
+  { hasta: 0.141, nombre: 'Llegada y toque', texto: 'En pecho y mariposa se toca con las dos manos a la vez y a la misma altura. Llega estirado, sin acortar la última brazada.' },
+  { hasta: 0.25, nombre: 'Rodillas al pecho', texto: 'Los codos se doblan, las rodillas suben al pecho y el cuerpo se acerca a la pared quedando casi vertical. Una mano suelta y baja por debajo del agua.' },
+  { hasta: 0.35, nombre: 'Giro de costado', texto: 'La otra mano empuja la pared y pasa por encima del agua junto a la oreja. El cuerpo gira de costado y se hunde mientras los pies van a la pared.' },
+  { hasta: 0.453, nombre: 'Apoyo y empuje', texto: 'Los pies se apoyan bajo el agua con el cuerpo de costado y los brazos se juntan en flecha. Las piernas empujan y el cuerpo gira hacia boca abajo.' },
+  { hasta: 1.0, nombre: 'Deslizamiento', texto: 'Se desliza boca abajo en flecha. En pecho sigue la brazada bajo el agua; en mariposa, las patadas de delfín.' },
+]
