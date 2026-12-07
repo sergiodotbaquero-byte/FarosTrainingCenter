@@ -567,6 +567,7 @@ export type TipoNotificacion =
   | 'clase_aceptada'
   | 'clase_rechazada'
   | 'clase_cancelada'
+  | 'reporte_virtual'   // alumno virtual → su profe (POST /api/virtual/reporte)
 
 export interface Notificacion {
   id?: string

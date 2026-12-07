@@ -5,7 +5,8 @@
 // Vive en AppShell, page-independiente (igual que PendienteSync):
 // escucha en vivo lo que afecta a este usuario — plan aprobado/
 // rechazado, comprobante subido (solo admins), clase personalizada
-// solicitada/aceptada/rechazada/cancelada. Ver firestore.rules y
+// solicitada/aceptada/rechazada/cancelada, y al profe el reporte de
+// sus alumnos virtuales. Ver firestore.rules y
 // lib/notificaciones.ts para el resto del flujo.
 // ============================================================
 
@@ -46,6 +47,12 @@ function getNotifConfig(tipo: TipoNotificacion) {
     case 'clase_solicitada':
       return {
         icon: 'calendar_clock',
+        iconColor: 'text-cyan-400',
+        iconBg: 'bg-cyan-500/10 border-cyan-500/25',
+      }
+    case 'reporte_virtual':
+      return {
+        icon: 'pool',
         iconColor: 'text-cyan-400',
         iconBg: 'bg-cyan-500/10 border-cyan-500/25',
       }

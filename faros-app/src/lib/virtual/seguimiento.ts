@@ -77,3 +77,26 @@ export function seguimiento(lista: EntrenamientoVirtual[], hoy: string): Seguimi
 
 /** 0–100, o null si no había nada que cumplir. */
 export const porcentaje = (c: Cumplimiento) => (c.planeados ? Math.round((c.hechos / c.planeados) * 100) : null)
+
+/**
+ * Aviso al profe cuando su alumno termina el día o le cuenta cómo le fue
+ * (POST /api/virtual/reporte). null = todavía no hay nada que contar.
+ * `dia` llega ya escrito ("lunes 7 de diciembre"): este archivo no importa fechas.ts.
+ */
+export function avisoReporte(
+  e: Pick<EntrenamientoVirtual, 'titulo' | 'completado' | 'esfuerzo' | 'comentario'>,
+  alumno: string,
+  dia: string,
+): { titulo: string; mensaje: string } | null {
+  if (!e.completado && e.esfuerzo == null && !e.comentario) return null
+  // El comentario entero (hasta 500) está en el panel: la campana no lo recorta.
+  const comentario = e.comentario && e.comentario.length > 140 ? `${e.comentario.slice(0, 139)}…` : e.comentario
+  return {
+    titulo: e.completado ? `${alumno} terminó su entrenamiento` : `${alumno} te contó cómo le fue`,
+    mensaje: [
+      `${e.titulo} · ${dia}`,
+      e.esfuerzo != null ? `Esfuerzo ${e.esfuerzo}/10` : null,
+      comentario ? `“${comentario}”` : null,
+    ].filter(Boolean).join('\n'),
+  }
+}

@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { porcentaje, seguimiento } from '../src/lib/virtual/seguimiento.ts'
+import { avisoReporte, porcentaje, seguimiento } from '../src/lib/virtual/seguimiento.ts'
 
 const dia = (fecha, sobre = {}) => ({
   id: `a_${fecha}`, alumnoId: 'a', profesorId: 'p', fecha, tipo: 'entrenamiento', titulo: fecha, descripcion: '',
@@ -37,4 +37,19 @@ it('sin nada planificado no inventa un porcentaje', () => {
   assert.equal(porcentaje(s.semana), null)
   assert.equal(s.esfuerzoMedio, null)
   assert.equal(s.ultimoReporte, null)
+})
+
+it('arma el aviso al profe solo cuando el alumno tiene algo que contar', () => {
+  assert.equal(avisoReporte(dia('2026-12-07'), 'Mateo', 'lunes 7 de diciembre'), null)
+
+  const largo = avisoReporte(dia('2026-12-07', { completado: true, esfuerzo: 7, comentario: 'x'.repeat(200) }), 'Mateo', 'lunes 7 de diciembre')
+  assert.equal(largo.titulo, 'Mateo terminó su entrenamiento')
+  const [linea, esfuerzo, comentario] = largo.mensaje.split('\n')
+  assert.equal(linea, '2026-12-07 · lunes 7 de diciembre')
+  assert.equal(esfuerzo, 'Esfuerzo 7/10')
+  assert.equal(comentario, `“${'x'.repeat(139)}…”`)
+
+  const solo = avisoReporte(dia('2026-12-07', { comentario: 'Me dolió el hombro' }), 'Mateo', 'lunes 7 de diciembre')
+  assert.equal(solo.titulo, 'Mateo te contó cómo le fue')
+  assert.equal(solo.mensaje, '2026-12-07 · lunes 7 de diciembre\n“Me dolió el hombro”')
 })

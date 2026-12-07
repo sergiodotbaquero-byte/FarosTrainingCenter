@@ -1008,6 +1008,15 @@ el admin ve cómo va el módulo.
   (cuenta con los usuarios de Firestore: en modo demo da 0, como el resto del
   panel); tarjeta en el dashboard del alumno (a `/virtual` si tiene el plan, si no
   a `/dashboard/planes`).
+- **Aviso al profe:** cuando el alumno termina el día o pulsa "Enviar a mi profe",
+  `useEntrenamientos` llama a `POST /api/virtual/reporte` y al profe le llega un
+  aviso en la campana ("Mateo terminó su entrenamiento", con el día, el esfuerzo y
+  el comentario recortado a 140 caracteres) que lleva al seguimiento. Lo escribe el
+  servidor porque las reglas no dejan que un alumno escriba avisos para otro. El
+  texto sale del entrenamiento guardado y la ruta solo lee el día de quien llama.
+  Un aviso por alumno y día (id `virtual_<alumno>_<fecha>`): si vuelve a reportar,
+  se reescribe y queda otra vez sin leer. Marcar una casilla suelta no avisa. En
+  modo demo no se manda.
 - **De paso:** `Card` (`components/ui`) mete a sus hijos en un div, así que el
   `flex`/`gap` de su `className` no les llegaba: se arreglaron las fichas del panel
   admin y las tarjetas de la biblioteca y del seguimiento (el div interno ahora es
@@ -1016,7 +1025,9 @@ el admin ve cómo va el módulo.
   consulta Firestore en modo demo.
 
 **Verificado (2026-12-07):** `tsc` limpio, `next build`, reglas 435/435 y
-`node --test tests/seguimiento.test.mjs` (2/2). En el navegador (dev, modo demo):
+`node --test tests/seguimiento.test.mjs` (3/3, incluido el texto del aviso al
+profe; la ruta del aviso solo se probó en dev sin credenciales: sin token → 401).
+En el navegador (dev, modo demo):
 el plan del día del alumno (marcar, reportar, abrir un ejercicio en 3D), el
 planificador con el reporte y los ejercicios, el seguimiento del profe y del admin,
 el resumen del portal, la ficha del admin, la tarjeta del dashboard y la biblioteca
@@ -1056,7 +1067,8 @@ la revisión del entrenador.
   avance y el reporte del alumno del 2026-12-07), pero los 2 índices nuevos de
   `virtual_entrenamientos` (que el emulador no exige) y el flujo completo con
   cuentas reales (alumno virtual, profesor y admin: asignar ejercicios, marcarlos,
-  reportar y verlo en el seguimiento) siguen sin probarse.
+  reportar, verlo en el seguimiento y que al profe le llegue el aviso) siguen sin
+  probarse.
   Desplegar el código antes o junto con las reglas: los alumnos con un Plan Virtual
   aprobado antes del 2026-11-26 reciben `accesoVirtual` vía `POST /api/virtual/acceso`
   al entrar a `/virtual`; con las reglas nuevas y el código viejo quedarían sin
@@ -1065,10 +1077,6 @@ la revisión del entrenador.
   firestore:rules,firestore:indexes --project <proyecto-de-pruebas>`. **Ojo:**
   `.firebaserc` apunta por defecto a PRODUCCIÓN (`faros-training-center`); sin
   `--project`, ese mismo comando despliega a producción.
-- [ ] **Zona Virtual: avisar al profe cuando un alumno reporta.** Hoy el profe lo
-  ve al abrir el seguimiento o el planificador. Las reglas no dejan que un alumno
-  escriba notificaciones para otro usuario, así que haría falta una ruta de
-  servidor (o una Cloud Function) que cree el aviso.
 - [ ] **Verificar en producción** que el commit desplegado se comporta igual que en
   las pruebas locales — todo se probó en `localhost`, no en producción.
 - [ ] **Incluir `firestore:rules,storage` en el checklist de deploy**: no se

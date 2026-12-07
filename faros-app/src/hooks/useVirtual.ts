@@ -9,6 +9,7 @@
 // ============================================================
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getFirebase, MOCK_MODE } from '@/lib/firebase'
 import * as datos from '@/lib/virtual/datos'
 import { indexarPorFecha, type MapaEntrenamientos } from '@/lib/virtual/carga'
 import { RECURSOS_INCLUIDOS } from '@/lib/virtual/recursos-incluidos'
@@ -17,6 +18,27 @@ import type {
 } from '@/lib/virtual/tipos'
 
 // ── Entrenamientos del alumno ───────────────────────────────
+
+/**
+ * Le avisa al profe en su campana (POST /api/virtual/reporte): las reglas no dejan
+ * que el alumno escriba avisos para otro. Si falla, el profe igual lo ve en su panel.
+ */
+async function avisarAlProfe(fecha: string): Promise<void> {
+  if (MOCK_MODE) return // en demo no hay servidor que escriba el aviso
+  try {
+    const { auth } = await getFirebase()
+    const token = await auth.currentUser?.getIdToken()
+    if (!token) return
+    const res = await fetch('/api/virtual/reporte', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fecha }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  } catch (err) {
+    console.error('[useEntrenamientos] no se pudo avisar al profe', err)
+  }
+}
 
 export function useEntrenamientos(alumnoId: string | undefined, desde: string, hasta: string) {
   const [mapa, setMapa] = useState<MapaEntrenamientos>(() => new Map())
@@ -57,6 +79,10 @@ export function useEntrenamientos(alumnoId: string | undefined, desde: string, h
       console.error(e)
       aplicar(previo)
       throw e
+    }
+    // Terminar el día o mandar el reporte le llega al profe; marcar una casilla suelta, no.
+    if ((final.completado === true && !previo.completado) || 'esfuerzo' in final || 'comentario' in final) {
+      void avisarAlProfe(fecha)
     }
   }, [alumnoId])
 
