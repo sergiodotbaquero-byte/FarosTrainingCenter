@@ -3,20 +3,24 @@
 // ============================================================
 // FAROS — Zona Virtual · editor del entrenamiento de un día (staff)
 // Lo que el profesor define para UN día de UN alumno: tipo, título,
-// series, nivel de carga (alimenta el mapa de calor y la gráfica del
-// alumno), duración, distancia, lugar y enlace. Puede repetir el mismo
-// plan en las semanas siguientes. Guardar sobre un día existente cambia
-// solo el contenido: lo que el alumno ya marcó como realizado se conserva.
+// series, ejercicios de la biblioteca (el alumno los ve en 3D), nivel de
+// carga (alimenta el mapa de calor y la gráfica del alumno), duración,
+// distancia, lugar y enlace. Puede repetir el mismo plan en las semanas
+// siguientes. Guardar sobre un día existente cambia solo el contenido: lo
+// que el alumno ya hizo y reportó se conserva, y aquí se ve.
 // ============================================================
 
 import { useState, type FormEvent } from 'react'
 import { Button, Input } from '@/components/ui'
-import { CampoTexto, Chip, Icono, Interruptor } from '../ui'
-import { NIVELES_CARGA, TIPOS_DIA } from '@/lib/virtual/carga'
+import { CampoSelect, CampoTexto, Chip, Icono, Interruptor } from '../ui'
+import { MiniaturaAnimacion } from '../animaciones'
+import { NIVELES_CARGA, TIPOS_DIA, etiquetaEsfuerzo, tareasDelDia } from '@/lib/virtual/carga'
+import { etiquetaCategoria } from '@/lib/virtual/recursos-incluidos'
 import { esUrlValida } from '@/lib/virtual/enlaces'
 import { etiquetaDia } from '@/lib/virtual/fechas'
-import type {
-  AlumnoVirtual, EntrenamientoEditable, EntrenamientoVirtual, NivelCarga, TipoDia,
+import {
+  MAX_EJERCICIOS_DIA,
+  type AlumnoVirtual, type EntrenamientoEditable, type EntrenamientoVirtual, type NivelCarga, type RecursoVirtual, type TipoDia,
 } from '@/lib/virtual/tipos'
 
 const plural = (dia: string) => (/s$/i.test(dia) ? dia : `${dia}s`)
@@ -28,10 +32,12 @@ function entero(texto: string, min: number, max: number): number | null | undefi
   return Number.isInteger(n) && n >= min && n <= max ? n : undefined
 }
 
-export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEliminar }: {
+export function EditorEntrenamiento({ alumno, fecha, existente, recursos, onGuardar, onEliminar }: {
   alumno: AlumnoVirtual
   fecha: string
   existente: EntrenamientoVirtual | null
+  /** Biblioteca (incluidos + del staff) para asignar ejercicios. */
+  recursos: RecursoVirtual[]
   onGuardar: (datos: EntrenamientoEditable, semanasMas: number) => Promise<void>
   onEliminar: () => Promise<void>
 }) {
@@ -43,6 +49,7 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
   const [distancia, setDistancia] = useState(existente?.distanciaM != null ? String(existente.distanciaM) : '')
   const [lugar, setLugar] = useState(existente?.lugar ?? '')
   const [enlace, setEnlace] = useState(existente?.enlace ?? '')
+  const [ejercicios, setEjercicios] = useState<string[]>(existente?.ejercicios ?? [])
   const [repetir, setRepetir] = useState(false)
   const [semanas, setSemanas] = useState('4')
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +58,8 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
 
   const descanso = tipo === 'descanso'
   const diaSemana = etiquetaDia(fecha).split(' ')[0]
+  const porId = new Map(recursos.map((r) => [r.id, r]))
+  const disponibles = recursos.filter((r) => !ejercicios.includes(r.id))
 
   function elegirTipo(nuevo: TipoDia) {
     setTipo(nuevo)
@@ -86,6 +95,7 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
         distanciaM: dist,
         lugar: lugar.trim() || null,
         enlace: enlace.trim() || null,
+        ejercicios,
       }, mas)
     } catch (err) {
       console.error(err)
@@ -110,12 +120,9 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
       <div>
         <p className="label-caps text-[var(--color-primary-fixed)] tracking-[0.2em] mb-1">{alumno.nombre}</p>
         <h3 className="font-display text-2xl font-black text-white uppercase tracking-tight capitalize">{etiquetaDia(fecha)}</h3>
-        {existente?.completado && (
-          <p className="text-[12px] text-[var(--color-success-emerald)] mt-1 flex items-center gap-1.5">
-            <Icono nombre="check_circle" className="text-[16px]" />El alumno ya lo marcó como realizado
-          </p>
-        )}
       </div>
+
+      {existente && <ReporteAlumno entrenamiento={existente} />}
 
       <div role="group" aria-label="Tipo de día">
         <p className="label-caps text-[10px] text-[var(--color-on-surface-variant)]/60 mb-2">Tipo</p>
@@ -162,6 +169,49 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
         ayuda="Una por línea. Con «Título: detalle» el alumno la ve ordenada."
       />
 
+      <div>
+        <p className="label-caps text-[10px] text-[var(--color-on-surface-variant)]/60 mb-2">
+          Ejercicios de la biblioteca ({ejercicios.length}/{MAX_EJERCICIOS_DIA}) · el alumno los ve en 3D y los marca al hacerlos
+        </p>
+        {ejercicios.length > 0 && (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 mb-3">
+            {ejercicios.map((id) => {
+              const r = porId.get(id)
+              return (
+                <li key={id} className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1.5 pr-1">
+                  <span className="relative w-16 aspect-video rounded-md overflow-hidden bg-black shrink-0">
+                    {r?.tipo === 'animacion' && r.animacionId
+                      ? <MiniaturaAnimacion id={r.animacionId} />
+                      : <span className="absolute inset-0 flex items-center justify-center"><Icono nombre="link" className="text-[18px] text-[var(--color-primary-fixed)]" /></span>}
+                  </span>
+                  <span className="text-[12px] text-white leading-snug min-w-0 flex-1 break-words">{r?.titulo ?? 'Ya no está en la biblioteca'}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEjercicios((l) => l.filter((x) => x !== id))}
+                    aria-label={`Quitar ${r?.titulo ?? 'ejercicio'}`}
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-on-surface-variant)] hover:text-white hover:bg-white/5 shrink-0"
+                  >
+                    <Icono nombre="close" className="text-[18px]" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {ejercicios.length < MAX_EJERCICIOS_DIA && disponibles.length > 0 && (
+          <CampoSelect
+            label="Agregar ejercicio"
+            value=""
+            onChange={(id) => id && setEjercicios((l) => [...l, id])}
+          >
+            <option value="">Elegir de la biblioteca…</option>
+            {disponibles.map((r) => (
+              <option key={r.id} value={r.id}>{r.titulo} · {etiquetaCategoria(r.categoria)}</option>
+            ))}
+          </CampoSelect>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 gap-4">
         <Input label="Duración (min)" type="number" inputMode="numeric" min={1} max={600} value={duracion} onChange={(e) => setDuracion(e.target.value)} placeholder="60" />
         <Input label="Distancia (m)" type="number" inputMode="numeric" min={0} max={100000} value={distancia} onChange={(e) => setDistancia(e.target.value)} placeholder="2400" />
@@ -175,7 +225,7 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
           activo={repetir}
           onChange={setRepetir}
           etiqueta={`Repetir en los próximos ${plural(diaSemana)}`}
-          ayuda="Copia este mismo plan a las semanas siguientes. Lo que el alumno ya marcó como realizado se conserva."
+          ayuda="Copia este plan a las semanas siguientes y reemplaza lo que ya hubiera en esos días. Lo que el alumno ya hizo y reportó se conserva."
         />
         {repetir && (
           <Input label="Semanas más (1 a 12)" type="number" inputMode="numeric" min={1} max={12} value={semanas} onChange={(e) => setSemanas(e.target.value)} />
@@ -202,5 +252,27 @@ export function EditorEntrenamiento({ alumno, fecha, existente, onGuardar, onEli
         ))}
       </div>
     </form>
+  )
+}
+
+/** Lo que el alumno hizo y contó de ese día (solo lectura). */
+function ReporteAlumno({ entrenamiento: e }: { entrenamiento: EntrenamientoVirtual }) {
+  const tareas = tareasDelDia(e)
+  const hechas = e.completado ? tareas.length : tareas.filter((t) => e.hechas.includes(t)).length
+  if (!e.completado && hechas === 0 && e.esfuerzo == null && !e.comentario) return null
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-2">
+      <p className="label-caps text-[10px] text-[var(--color-on-surface-variant)]">Lo que reportó el alumno</p>
+      <p className={`text-[13px] flex items-center gap-1.5 ${e.completado ? 'text-[var(--color-success-emerald)]' : 'text-white'}`}>
+        <Icono nombre={e.completado ? 'check_circle' : 'pending'} className="text-[16px]" />
+        {e.completado ? 'Lo marcó como realizado' : `Lleva ${hechas} de ${tareas.length} partes hechas`}
+        {e.esfuerzo != null && <span className="text-[var(--color-on-surface-variant)]">· esfuerzo {e.esfuerzo}/10 ({etiquetaEsfuerzo(e.esfuerzo).toLowerCase()})</span>}
+      </p>
+      {e.comentario && (
+        <blockquote className="text-[13px] text-[var(--color-on-surface)] border-l-2 border-[var(--color-primary-fixed)] pl-3 italic break-words">
+          {e.comentario}
+        </blockquote>
+      )}
+    </div>
   )
 }

@@ -26,7 +26,8 @@ export const getEntrenamientosAlumno: RepoVirtual['getEntrenamientosAlumno'] = a
 export const getEntrenamientosProfesor: RepoVirtual['getEntrenamientosProfesor'] = async (...a) => (await repo()).getEntrenamientosProfesor(...a)
 export const guardarEntrenamiento: RepoVirtual['guardarEntrenamiento'] = async (...a) => (await repo()).guardarEntrenamiento(...a)
 export const eliminarEntrenamiento: RepoVirtual['eliminarEntrenamiento'] = async (...a) => (await repo()).eliminarEntrenamiento(...a)
-export const marcarEntrenamiento: RepoVirtual['marcarEntrenamiento'] = async (...a) => (await repo()).marcarEntrenamiento(...a)
+export const getEntrenamientosRango: RepoVirtual['getEntrenamientosRango'] = async (...a) => (await repo()).getEntrenamientosRango(...a)
+export const actualizarProgreso: RepoVirtual['actualizarProgreso'] = async (...a) => (await repo()).actualizarProgreso(...a)
 
 export const getTiemposAlumno: RepoVirtual['getTiemposAlumno'] = async (...a) => (await repo()).getTiemposAlumno(...a)
 export const getTiemposPublicos: RepoVirtual['getTiemposPublicos'] = async (...a) => (await repo()).getTiemposPublicos(...a)
@@ -40,3 +41,4 @@ export const eliminarRecurso: RepoVirtual['eliminarRecurso'] = async (...a) => (
 
 export const getCoachDeAlumno: RepoVirtual['getCoachDeAlumno'] = async (...a) => (await repo()).getCoachDeAlumno(...a)
 export const getAlumnosVirtuales: RepoVirtual['getAlumnosVirtuales'] = async (...a) => (await repo()).getAlumnosVirtuales(...a)
+export const getAccesosVirtuales: RepoVirtual['getAccesosVirtuales'] = async (...a) => (await repo()).getAccesosVirtuales(...a)

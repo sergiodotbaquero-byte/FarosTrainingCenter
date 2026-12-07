@@ -967,6 +967,65 @@ navegador, la salida de poyete en 3D y 2D y el viraje de voltereta en 3D. **Sin
 verificar:** las otras dos en el navegador, el móvil, y la revisión de un
 entrenador.
 
+**Fotos 3D, 2D de emergencia, tareas, seguimiento e integración (2026-12-07).**
+El 3D pasa a ser lo principal y la Zona Virtual se conecta con el resto de la app:
+el alumno hace lo que le asigna su profe, el profe sigue a sus alumnos virtuales y
+el admin ve cómo va el módulo.
+
+- **Fotos del modelo 3D:** `scripts/miniaturas3d.mjs` abre cada animación en un
+  Edge sin ventana (con `npm run dev` en modo demo), deja el modelo quieto en
+  `tMiniatura` y guarda `public/media/cuerpo3d/miniaturas/<id>.webp` (13 fotos de
+  10–14 KB). Es la miniatura de la biblioteca y del plan del día, la portada del
+  reproductor mientras carga el 3D y la imagen de la tarjeta del dashboard. Si una
+  animación no tiene foto, la miniatura cae al cuadro 2D. **Hay que correr el
+  script cada vez que cambia o se agrega un movimiento.**
+- **3D primero, 2D de emergencia:** el reproductor abre en 3D y solo pasa a 2D si
+  no hay WebGL, si se cae el contexto gráfico (`webglcontextlost`) o si va muy
+  lento. Para lo lento, cada 5 s de animación a la vista mira la mediana del tiempo
+  entre cuadros: si pasa de 55 ms (~18 por segundo) baja la resolución a 1× y, si la
+  siguiente tanda sigue lenta, pasa a 2D. Un cuadro de más de 1 s cuenta como 1 s y
+  el rato con la pestaña oculta no cuenta. El 2D dice por qué y tiene "Volver al
+  modelo 3D"; en 3D está "¿Se traba? Ver la versión simple". La elección dura hasta
+  recargar la página.
+- **Tareas del alumno:** el profe asigna hasta 8 ejercicios de la biblioteca por
+  día (`ejercicios`). El alumno marca cada línea del plan y cada ejercicio
+  (`hechas`, con llaves `s<n>` y `e:<recursoId>`), abre los ejercicios en 3D desde
+  su plan del día y cuenta qué tan duro fue (1–10) con un comentario (500
+  caracteres). `completado` = todo hecho. Las reglas le dejan escribir solo esos
+  campos (`progresoEntrenamientoValido`) y el profe ve el reporte en el
+  planificador. Los documentos viejos sin estos campos se normalizan al leerlos.
+- **Seguimiento:** `/portal/virtual/alumnos` ("Mis alumnos" del profe, "Seguimiento"
+  del admin) muestra el cumplimiento de 7 y 28 días, quién no tiene plan la
+  próxima semana, el esfuerzo medio y lo último que contó cada alumno, con enlaces
+  al planificador en ese alumno y día (`?alumno=&fecha=`) y a su chat
+  (`?alumno=`). El admin ve además a quién pagó el Plan Virtual y no tiene profe, y
+  una tabla por profe. La cuenta está en `lib/virtual/seguimiento.ts` (pruebas:
+  `node --test tests/seguimiento.test.mjs`). Para el profe es una consulta por
+  alumno (lo exigen las reglas); con decenas de alumnos convendría una sola por
+  profe con un índice nuevo.
+- **Integración:** "Zona Virtual" en el menú del profe y del admin lleva al
+  seguimiento; resumen en `/portal` y `/portal/alumnos`; ficha en el panel admin
+  (cuenta con los usuarios de Firestore: en modo demo da 0, como el resto del
+  panel); tarjeta en el dashboard del alumno (a `/virtual` si tiene el plan, si no
+  a `/dashboard/planes`).
+- **De paso:** `Card` (`components/ui`) mete a sus hijos en un div, así que el
+  `flex`/`gap` de su `className` no les llegaba: se arreglaron las fichas del panel
+  admin y las tarjetas de la biblioteca y del seguimiento (el div interno ahora es
+  `h-full`, para que un hijo con `h-full flex` reparta el alto). El aviso "Instala
+  Faros" queda debajo de los modales (z-115) y la campana de notificaciones ya no
+  consulta Firestore en modo demo.
+
+**Verificado (2026-12-07):** `tsc` limpio, `next build`, reglas 435/435 y
+`node --test tests/seguimiento.test.mjs` (2/2). En el navegador (dev, modo demo):
+el plan del día del alumno (marcar, reportar, abrir un ejercicio en 3D), el
+planificador con el reporte y los ejercicios, el seguimiento del profe y del admin,
+el resumen del portal, la ficha del admin, la tarjeta del dashboard y la biblioteca
+con las fotos. El 2D de emergencia, con un Edge sin ventana (script de trabajo, no
+está en el repo): CPU 20 veces más lenta → baja la resolución → 2D con su aviso;
+volver al 3D; contexto perdido → 2D; sin WebGL → 2D. **Sin verificar:** con
+Firebase real (las reglas nuevas no están desplegadas), en un celular de verdad, y
+la revisión del entrenador.
+
 ---
 
 ## 7. Pendientes actuales (post-auditoría 2026-08-21)
@@ -993,9 +1052,11 @@ entrenador.
   quieren guardar páginas de usuarios con sesión iniciada.
 
 - [ ] **Zona Virtual (6.19): desplegar reglas e índices y probar con Firebase real.**
-  Las reglas ya pasan 399 pruebas en el emulador (`npm run test:rules`), pero los 2
-  índices nuevos de `virtual_entrenamientos` (que el emulador no exige) y el flujo
-  completo con cuentas reales (alumno virtual, profesor y admin) siguen sin probarse.
+  Las reglas ya pasan 435 pruebas en el emulador (`npm run test:rules`, incluido el
+  avance y el reporte del alumno del 2026-12-07), pero los 2 índices nuevos de
+  `virtual_entrenamientos` (que el emulador no exige) y el flujo completo con
+  cuentas reales (alumno virtual, profesor y admin: asignar ejercicios, marcarlos,
+  reportar y verlo en el seguimiento) siguen sin probarse.
   Desplegar el código antes o junto con las reglas: los alumnos con un Plan Virtual
   aprobado antes del 2026-11-26 reciben `accesoVirtual` vía `POST /api/virtual/acceso`
   al entrar a `/virtual`; con las reglas nuevas y el código viejo quedarían sin
@@ -1004,6 +1065,10 @@ entrenador.
   firestore:rules,firestore:indexes --project <proyecto-de-pruebas>`. **Ojo:**
   `.firebaserc` apunta por defecto a PRODUCCIÓN (`faros-training-center`); sin
   `--project`, ese mismo comando despliega a producción.
+- [ ] **Zona Virtual: avisar al profe cuando un alumno reporta.** Hoy el profe lo
+  ve al abrir el seguimiento o el planificador. Las reglas no dejan que un alumno
+  escriba notificaciones para otro usuario, así que haría falta una ruta de
+  servidor (o una Cloud Function) que cree el aviso.
 - [ ] **Verificar en producción** que el commit desplegado se comporta igual que en
   las pruebas locales — todo se probó en `localhost`, no en producción.
 - [ ] **Incluir `firestore:rules,storage` en el checklist de deploy**: no se

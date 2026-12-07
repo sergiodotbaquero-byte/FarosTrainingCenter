@@ -86,6 +86,7 @@ export function InstallPrompt() {
     setVisibleIOS(false)
   }
 
+  // z-115: sobre la barra (100) y el panel de avisos (110), pero debajo de los modales (120): no tapa un ejercicio abierto.
   return (
     <AnimatePresence>
       {visibleAndroid && deferred && (
@@ -95,7 +96,7 @@ export function InstallPrompt() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] w-[calc(100%-2.5rem)] max-w-sm"
+          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[115] w-[calc(100%-2.5rem)] max-w-sm"
           style={{ marginBottom: 'env(safe-area-inset-bottom, 0)' }}
           role="dialog"
           aria-label="Instalar aplicación"
@@ -136,7 +137,7 @@ export function InstallPrompt() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] w-[calc(100%-2.5rem)] max-w-sm"
+          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[115] w-[calc(100%-2.5rem)] max-w-sm"
           style={{ marginBottom: 'env(safe-area-inset-bottom, 0)' }}
           role="dialog"
           aria-label="Instalar aplicación"
@@ -171,7 +172,7 @@ export function InstallPrompt() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] w-[calc(100%-2.5rem)] max-w-sm"
+          className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[115] w-[calc(100%-2.5rem)] max-w-sm"
           style={{ marginBottom: 'env(safe-area-inset-bottom, 0)' }}
           role="dialog"
           aria-label="Instalar aplicación"

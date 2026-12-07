@@ -89,6 +89,10 @@ export default function AdminPage() {
     [usuarios],
   )
   const pendientes = useMemo(() => transacciones.filter((t) => t.estado === 'pendiente'), [transacciones])
+  const virtuales = useMemo(
+    () => usuarios.filter((u) => u.rol === 'estudiante' && (u.accesoVirtual?.hasta ?? 0) > ahora.getTime()).length,
+    [usuarios], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const stream = useMemo(() => buildStream(movimientos), [movimientos])
 
   const KPIS = [
@@ -235,22 +239,27 @@ export default function AdminPage() {
 
         {/* ── Accesos rápidos ── */}
         <Reveal delay={0.28}>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {[
+              { label: 'Zona Virtual', icon: 'view_in_ar', href: '/portal/virtual/alumnos', nota: cargando ? undefined : `${virtuales} ${virtuales === 1 ? 'alumno' : 'alumnos'} · seguimiento` },
               { label: 'Usuarios', icon: 'people', href: '/admin/usuarios' },
               { label: 'Finanzas', icon: 'account_balance', href: '/admin/finanzas' },
               { label: 'Planes', icon: 'workspace_premium', href: '/admin/planes' },
               { label: 'Clases', icon: 'pool', href: '/portal/clases' },
               { label: 'Sugerencias', icon: 'forum', href: '/admin/sugerencias' },
-            ].map((a) => (
+            ].map((a: { label: string; icon: string; href: string; nota?: string }) => (
               <Link key={a.label} href={a.href}>
-                <Card hover className="flex flex-col items-center gap-3 py-6 text-center cursor-pointer group h-full">
-                  <span className="material-symbols-outlined text-[28px] text-[var(--color-on-surface-variant)]/50 group-hover:text-[var(--color-primary-fixed)] transition-colors duration-200">
-                    {a.icon}
-                  </span>
-                  <span className="label-caps text-[10px] text-[var(--color-on-surface-variant)]/70 group-hover:text-white transition-colors duration-200">
-                    {a.label}
-                  </span>
+                <Card hover className="py-6 text-center cursor-pointer group h-full">
+                  {/* Card envuelve a sus hijos: la columna va en un div propio. */}
+                  <div className="flex flex-col items-center gap-3">
+                    <span className="material-symbols-outlined text-[28px] text-[var(--color-on-surface-variant)]/50 group-hover:text-[var(--color-primary-fixed)] transition-colors duration-200">
+                      {a.icon}
+                    </span>
+                    <span className="label-caps text-[10px] text-[var(--color-on-surface-variant)]/70 group-hover:text-white transition-colors duration-200">
+                      {a.label}
+                    </span>
+                    {a.nota && <span className="text-[11px] text-[var(--color-on-surface-variant)]/60 -mt-1">{a.nota}</span>}
+                  </div>
                 </Card>
               </Link>
             ))}

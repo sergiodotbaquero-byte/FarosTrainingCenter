@@ -38,6 +38,8 @@ export interface Motor {
   pose(t: number): void
   resaltar(roles: RolesFase): void
   vista(v: Vista): void
+  /** Equipo lento: dibuja a 1 px por píxel de pantalla. Devuelve false si ya estaba así (no queda nada que bajar). */
+  bajarResolucion(): boolean
   dispose(): void
 }
 
@@ -76,7 +78,8 @@ function cargarRecursos() {
   return recursos
 }
 
-export async function crearMotor(contenedor: HTMLElement, mov: Movimiento3D): Promise<Motor> {
+/** `alPerderContexto`: la tarjeta gráfica soltó el WebGL (equipo sin memoria, driver reiniciado); no vuelve solo. */
+export async function crearMotor(contenedor: HTMLElement, mov: Movimiento3D, alPerderContexto?: () => void): Promise<Motor> {
   // Un lienzo propio por motor: si React monta dos veces (modo estricto), apagar el WebGL de uno no apaga el del otro.
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
@@ -86,6 +89,7 @@ export async function crearMotor(contenedor: HTMLElement, mov: Movimiento3D): Pr
     // Sin WebGL esto lanza y Escena3D vuelve al dibujo 2D.
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alPerderContexto?.() })
     return await montar(renderer, canvas, contenedor, mov)
   } catch (e) {
     renderer?.dispose()
@@ -328,6 +332,12 @@ async function montar(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement, 
       controles.target.copy(objetivo)
       controles.update()
       dibujar()
+    },
+    bajarResolucion() {
+      if (renderer.getPixelRatio() <= 1) return false
+      renderer.setPixelRatio(1)
+      medir()
+      return true
     },
     dispose() {
       cancelAnimationFrame(cuadro)

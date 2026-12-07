@@ -15,6 +15,7 @@
 
 import { entrenamientoId, type RepoVirtual } from './repo'
 import { PRUEBAS } from './pruebas'
+import { tareasDelDia } from './carga'
 import { desdeIso, diaSemanaLunes, diferenciaDias, hoyIso, sumarDias } from './fechas'
 import type {
   AlumnoVirtual, EntrenamientoVirtual, NivelCarga, RecursoVirtual, TiempoVirtual, TipoDia,
@@ -27,9 +28,12 @@ export const COACH_DEMO = { profesorId: 'mock-2', nombre: 'Ana Torres' }
 export const ALUMNO_DEMO_ID = 'mock-5'
 
 export const ALUMNOS_DEMO: AlumnoVirtual[] = [
-  { uid: ALUMNO_DEMO_ID, nombre: 'Mateo Vargas', profesorId: COACH_DEMO.profesorId },
-  { uid: 'mock-6', nombre: 'Laura Pardo', profesorId: COACH_DEMO.profesorId },
+  { uid: ALUMNO_DEMO_ID, nombre: 'Mateo Vargas', profesorId: COACH_DEMO.profesorId, nombreProfesor: COACH_DEMO.nombre },
+  { uid: 'mock-6', nombre: 'Laura Pardo', profesorId: COACH_DEMO.profesorId, nombreProfesor: COACH_DEMO.nombre },
 ]
+
+/** Pagó el Plan Virtual pero todavía no tiene profe: así se ve ese caso en el seguimiento del admin. */
+const SIN_PROFE_DEMO = { uid: 'mock-7', nombre: 'Sara Gómez' }
 
 const pausa = () => new Promise<void>((r) => setTimeout(r, LATENCIA_MS))
 
@@ -69,6 +73,7 @@ interface PlantillaDia {
   lineas: string[]
   lugar?: string
   enlace?: string
+  ejercicios?: string[]   // recursos incluidos de la biblioteca
 }
 
 /** Índice 0 = lunes … 6 = domingo. */
@@ -81,6 +86,7 @@ const SEMANA: PlantillaDia[] = [
       'Serie principal: 5x400 libre a ritmo constante, 30 s de pausa',
       'Vuelta a la calma: 200 m espalda suave',
     ],
+    ejercicios: ['incluido-brazada-crol'],
   },
   {
     tipo: 'entrenamiento', titulo: 'Series de velocidad', carga: 4, metros: 2600,
@@ -90,6 +96,7 @@ const SEMANA: PlantillaDia[] = [
       'Serie principal: 10x100 libre a 1:35, salida cada 2:00',
       'Vuelta a la calma: 300 m suave',
     ],
+    ejercicios: ['incluido-salida-poyete', 'incluido-viraje-voltereta'],
   },
   {
     tipo: 'clase_en_vivo', titulo: 'Clase en vivo · técnica', carga: 2, metros: 1800,
@@ -100,6 +107,7 @@ const SEMANA: PlantillaDia[] = [
       'Trabajo guiado: 8x50 con corrección en vivo',
       'Cierre: estiramientos de hombro y espalda',
     ],
+    ejercicios: ['incluido-respiracion-bilateral'],
   },
   {
     tipo: 'entrenamiento', titulo: 'Umbral', carga: 4, metros: 2800,
@@ -117,6 +125,7 @@ const SEMANA: PlantillaDia[] = [
       'Piernas: 8x50 patada con tabla',
       'Vuelta a la calma: 200 m espalda',
     ],
+    ejercicios: ['incluido-patada-aleteo'],
   },
   {
     tipo: 'entrenamiento', titulo: 'Fondo largo', carga: 5, metros: 3600,
@@ -126,6 +135,7 @@ const SEMANA: PlantillaDia[] = [
       'Técnica: 4x50 de pecho para soltar',
       'Vuelta a la calma: 300 m espalda',
     ],
+    ejercicios: ['incluido-brazada-pecho', 'incluido-patada-pecho'],
   },
   {
     tipo: 'descanso', titulo: 'Descanso activo', carga: 0, metros: 0,
@@ -137,6 +147,20 @@ const SEMANA: PlantillaDia[] = [
 ]
 
 const ANCLA_LUNES = '2026-01-05'   // inicio del ciclo de 4 semanas
+
+// Lo que cuenta el alumno según qué tan duro le pareció el día (esfuerzo ≤ 4 = fácil).
+const COMENTARIOS_DEMO = {
+  facil: [
+    'Hoy me sentí con mucha energía, podría haber ido más rápido.',
+    'Salió suave; la respiración a los dos lados ya me sale más natural.',
+  ],
+  duro: [
+    'Me costó la serie principal, pero la terminé completa.',
+    'Me molestó un poco el hombro derecho al final.',
+    'La patada con tabla todavía me cansa mucho.',
+    'Bajé el ritmo en las últimas repeticiones.',
+  ],
+}
 const DIAS_ATRAS = 75
 const DIAS_ADELANTE = 120
 
@@ -157,6 +181,11 @@ function planBase(alumnoId: string, fecha: string, hoy: string): EntrenamientoVi
 
   const completado = p.tipo !== 'descanso' && fecha < hoy && hash(alumnoId + fecha) % 100 < 86
   const ts = marcaDelDia(fecha)
+  const ejercicios = p.ejercicios ?? []
+  const h = hash(alumnoId + fecha + 'reporte')
+  const reporta = completado && h % 100 < 70
+  const esfuerzo = reporta ? Math.min(10, carga * 2 - 1 + (h % 3)) : null
+  const frases = esfuerzo != null && esfuerzo <= 4 ? COMENTARIOS_DEMO.facil : COMENTARIOS_DEMO.duro
   return {
     id: entrenamientoId(alumnoId, fecha),
     alumnoId,
@@ -170,8 +199,12 @@ function planBase(alumnoId: string, fecha: string, hoy: string): EntrenamientoVi
     distanciaM: metros > 0 ? metros : null,
     lugar: p.lugar ?? 'Tu piscina habitual',
     enlace: p.enlace ?? null,
+    ejercicios,
+    hechas: completado ? tareasDelDia({ descripcion: p.lineas.join('\n'), ejercicios }) : [],
     completado,
     completadoEn: completado ? ts : null,
+    esfuerzo,
+    comentario: reporta && h % 5 === 0 ? frases[Math.floor(h / 5) % frases.length] : null,
     creadoEn: ts,
     actualizadoEn: ts,
   }
@@ -214,7 +247,8 @@ function entrenamientosEnRango(alumnoId: string, desde: string, hasta: string): 
   for (let f = desde; f <= tope; f = sumarDias(f, 1)) {
     const cambio = est.entrenamientos[entrenamientoId(alumnoId, f)]
     const e = cambio === undefined ? planBase(alumnoId, f, hoy) : cambio
-    if (e) lista.push(e)
+    // Los cambios guardados antes de las tareas no traen sus campos.
+    if (e) lista.push({ ...e, ejercicios: e.ejercicios ?? [], hechas: e.hechas ?? [], esfuerzo: e.esfuerzo ?? null, comentario: e.comentario ?? null })
   }
   return lista
 }
@@ -299,6 +333,11 @@ export const repoDemo: RepoVirtual = {
     return entrenamientosEnRango(alumnoId, desde, hasta)
   },
 
+  async getEntrenamientosRango(desde, hasta) {
+    await pausa()
+    return ALUMNOS_DEMO.flatMap((a) => entrenamientosEnRango(a.uid, desde, hasta))
+  },
+
   async guardarEntrenamiento(datos) {
     await pausa()
     const est = estado()
@@ -310,8 +349,11 @@ export const repoDemo: RepoVirtual = {
     const nuevo: EntrenamientoVirtual = {
       ...datos,
       id,
+      hechas: previo?.hechas ?? [],
       completado: previo?.completado ?? false,
       completadoEn: previo?.completadoEn ?? null,
+      esfuerzo: previo?.esfuerzo ?? null,
+      comentario: previo?.comentario ?? null,
       creadoEn: previo?.creadoEn ?? ahora,
       actualizadoEn: ahora,
     }
@@ -326,13 +368,11 @@ export const repoDemo: RepoVirtual = {
     guardar()
   },
 
-  async marcarEntrenamiento(alumnoId, fecha, completado) {
+  async actualizarProgreso(alumnoId, fecha, cambios) {
     await pausa()
-    const est = estado()
-    const id = entrenamientoId(alumnoId, fecha)
-    const actual = est.entrenamientos[id] === undefined ? planBase(alumnoId, fecha, hoyIso()) : est.entrenamientos[id]
+    const [actual] = entrenamientosEnRango(alumnoId, fecha, fecha)
     if (!actual) return
-    est.entrenamientos[id] = { ...actual, completado, completadoEn: completado ? Date.now() : null }
+    estado().entrenamientos[entrenamientoId(alumnoId, fecha)] = { ...actual, ...cambios }
     guardar()
   },
 
@@ -411,5 +451,11 @@ export const repoDemo: RepoVirtual = {
   async getAlumnosVirtuales(profesorId) {
     await pausa()
     return ALUMNOS_DEMO.filter((a) => profesorId === null || a.profesorId === profesorId)
+  },
+
+  async getAccesosVirtuales() {
+    await pausa()
+    const dia = 86_400_000
+    return [...ALUMNOS_DEMO, SIN_PROFE_DEMO].map((a, i) => ({ uid: a.uid, nombre: a.nombre, hasta: Date.now() + (12 + i * 9) * dia }))
   },
 }

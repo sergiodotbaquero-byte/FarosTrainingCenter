@@ -70,7 +70,8 @@ export function Card({ children, className = '', hover = false, padding = 'md' }
   const paddings = { none: '', sm: 'p-4', md: 'p-6', lg: 'p-10' }
   return (
     <div className={`liquid-glass rounded-2xl ${paddings[padding]} ${hover ? 'cursor-pointer' : ''} ${className}`}>
-      <div className="relative z-10">{children}</div>
+      {/* El flex/gap del className no llega a los hijos (están aquí dentro): para repartir el alto, un hijo con h-full flex. */}
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   )
 }

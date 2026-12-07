@@ -50,6 +50,15 @@ export const indexarPorFecha = (lista: EntrenamientoVirtual[]): MapaEntrenamient
   new Map(lista.map((e) => [e.fecha, e]))
 
 /** Cada línea de la descripción es una serie; "Calentamiento: 400 m" → { titulo, detalle }. */
+/** Esfuerzo que reporta el alumno (1–10, escala de esfuerzo percibido) en palabras. */
+export const etiquetaEsfuerzo = (n: number) =>
+  ['Muy fácil', 'Muy fácil', 'Fácil', 'Fácil', 'Moderado', 'Moderado', 'Duro', 'Duro', 'Muy duro', 'Máximo'][Math.max(1, Math.min(10, n)) - 1]
+
+/** Lo que el alumno marca en un día: cada línea de las series (`s<n>`) y cada ejercicio asignado (`e:<id>`). */
+export function tareasDelDia(e: { descripcion: string; ejercicios: string[] }): string[] {
+  return [...lineasDeDescripcion(e.descripcion).map((_, i) => `s${i}`), ...e.ejercicios.map((id) => `e:${id}`)]
+}
+
 export function lineasDeDescripcion(descripcion: string): { titulo: string | null; detalle: string }[] {
   return descripcion
     .split('\n')

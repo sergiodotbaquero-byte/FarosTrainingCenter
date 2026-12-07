@@ -1,7 +1,8 @@
 // ============================================================
 // virtual_entrenamientos/{alumnoId}_{fecha}
-//   · el profesor/admin escribe el contenido del día
-//   · el alumno dueño SOLO puede marcarlo como completado
+//   · el profesor/admin escribe el contenido del día (y sus ejercicios)
+//   · el alumno dueño SOLO su avance: lo hecho, completado, esfuerzo, comentario
+//   · `plan()` no trae los campos nuevos: así siguen valiendo los docs de antes
 //   · un solo plan por alumno y día (lo impone el id)
 // ============================================================
 
@@ -107,6 +108,9 @@ const VALIDOS = [
   ['descripción de exactamente 4000 caracteres', nuevo({ descripcion: repetir('d', 4000) })],
   ['descripción vacía', nuevo({ descripcion: '' })],
   ['enlace de exactamente 500 caracteres', nuevo({ enlace: `https://a.co/${repetir('x', 487)}` })],
+  ['ejercicios asignados', nuevo({ ejercicios: ['incluido-brazada-crol', 'rec1'] })],
+  ['8 ejercicios (el tope)', nuevo({ ejercicios: Array.from({ length: 8 }, (_, i) => `rec${i}`) })],
+  ['el avance del alumno en vacío', nuevo({ ejercicios: [], hechas: [], esfuerzo: null, comentario: null })],
 ]
 
 const INVALIDOS = [
@@ -144,6 +148,11 @@ const INVALIDOS = [
   ['falta la clave enlace', sin(nuevo(), 'enlace')],
   ['falta la clave titulo', sin(nuevo(), 'titulo')],
   ['falta la clave completado', sin(nuevo(), 'completado')],
+  ['9 ejercicios', nuevo({ ejercicios: Array.from({ length: 9 }, (_, i) => `rec${i}`) })],
+  ['ejercicios que no es una lista', nuevo({ ejercicios: 'rec1' })],
+  ['hechas ya con algo (el avance es del alumno)', nuevo({ hechas: ['s0'] })],
+  ['esfuerzo con valor', nuevo({ esfuerzo: 5 })],
+  ['comentario con valor', nuevo({ comentario: 'Hola' })],
 ]
 
 describe('creación', () => {
@@ -187,6 +196,13 @@ describe('actualización por el profesor dueño', () => {
   it('NO puede reasignar el día a otro profesor', () => assertFails(db('prof1').doc(ruta).update({ profesorId: 'prof2' })))
   it('NO puede reescribir creadoEn', () => assertFails(db('prof1').doc(ruta).update({ creadoEn: 1 })))
   it('NO puede añadir campos nuevos', () => assertFails(db('prof1').doc(ruta).update({ extra: 1 })))
+  it('asigna ejercicios de la biblioteca', () =>
+    assertSucceeds(db('prof1').doc(ruta).update({ ejercicios: ['incluido-patada-aleteo', 'rec1'], actualizadoEn: 2000 })))
+  it('NO asigna 9 ejercicios', () =>
+    assertFails(db('prof1').doc(ruta).update({ ejercicios: Array.from({ length: 9 }, (_, i) => `rec${i}`) })))
+  it('NO puede marcar partes como hechas', () => assertFails(db('prof1').doc(ruta).update({ hechas: ['s0'] })))
+  it('NO puede poner el esfuerzo del alumno', () => assertFails(db('prof1').doc(ruta).update({ esfuerzo: 3 })))
+  it('NO puede escribir el comentario del alumno', () => assertFails(db('prof1').doc(ruta).update({ comentario: 'Todo bien' })))
 
   for (const [nombre, cambio] of [
     ['carga 6', { carga: 6 }], ['carga como texto', { carga: '3' }], ['tipo inválido', { tipo: 'otro' }],
@@ -200,7 +216,7 @@ describe('actualización por el profesor dueño', () => {
   it('un profesor suspendido NO edita ni lo suyo', () => assertFails(db('profSuspendido').doc(`${COL}/alum1_2026-10-31`).update({ titulo: 'x' })))
 })
 
-describe('actualización por el alumno dueño: SOLO marcar como realizado', () => {
+describe('actualización por el alumno dueño: SOLO su avance', () => {
   const ruta = `${COL}/${ID}`
   it('lo marca como realizado', () => assertSucceeds(db('alum1').doc(ruta).update({ completado: true, completadoEn: 1700000000000 })))
   it('lo desmarca', async () => {
@@ -208,6 +224,23 @@ describe('actualización por el alumno dueño: SOLO marcar como realizado', () =
     await assertSucceeds(db('alum1').doc(ruta).update({ completado: false, completadoEn: null }))
   })
 
+  it('marca partes como hechas', () => assertSucceeds(db('alum1').doc(ruta).update({ hechas: ['s0', 'e:rec1'] })))
+  it('termina todo de una vez', () =>
+    assertSucceeds(db('alum1').doc(ruta).update({ hechas: ['s0', 's1'], completado: true, completadoEn: 1700000000000 })))
+  it('le cuenta a su profe cómo le fue', () => assertSucceeds(db('alum1').doc(ruta).update({ esfuerzo: 7, comentario: 'Me costó la serie principal' })))
+  it('borra su reporte', async () => {
+    await assertSucceeds(db('alum1').doc(ruta).update({ esfuerzo: 10, comentario: repetir('c', 500) }))
+    await assertSucceeds(db('alum1').doc(ruta).update({ esfuerzo: null, comentario: null }))
+  })
+  for (const [nombre, cambio] of [
+    ['esfuerzo 0', { esfuerzo: 0 }], ['esfuerzo 11', { esfuerzo: 11 }], ['esfuerzo decimal', { esfuerzo: 5.5 }],
+    ['esfuerzo como texto', { esfuerzo: '7' }], ['comentario de 501 caracteres', { comentario: repetir('c', 501) }],
+    ['comentario que no es texto', { comentario: 3 }], ['hechas que no es lista', { hechas: 's0' }],
+    ['hechas con 41 partes', { hechas: Array.from({ length: 41 }, (_, i) => `s${i}`) }],
+  ]) {
+    it(`rechaza ${nombre}`, () => assertFails(db('alum1').doc(ruta).update(cambio)))
+  }
+  it('NO puede cambiar los ejercicios que le asignaron', () => assertFails(db('alum1').doc(ruta).update({ ejercicios: [] })))
   it('NO puede cambiar el título', () => assertFails(db('alum1').doc(ruta).update({ titulo: 'Fácil' })))
   it('NO puede bajarse la carga', () => assertFails(db('alum1').doc(ruta).update({ carga: 0 })))
   it('NO puede mezclar completado con otro campo', () => assertFails(db('alum1').doc(ruta).update({ completado: true, completadoEn: 1, carga: 0 })))

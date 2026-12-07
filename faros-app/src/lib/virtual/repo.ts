@@ -7,8 +7,8 @@
 // ============================================================
 
 import type {
-  AlumnoVirtual, CoachVirtual, EntrenamientoEditable, EntrenamientoVirtual,
-  RecursoEditable, RecursoVirtual, TiempoNuevo, TiempoVirtual,
+  AccesoVirtual, AlumnoVirtual, CoachVirtual, EntrenamientoEditable, EntrenamientoVirtual,
+  ProgresoEntrenamiento, RecursoEditable, RecursoVirtual, TiempoNuevo, TiempoVirtual,
 } from './tipos'
 
 export interface RepoVirtual {
@@ -17,11 +17,13 @@ export interface RepoVirtual {
   getEntrenamientosAlumno(alumnoId: string, desde: string, hasta: string): Promise<EntrenamientoVirtual[]>
   /** Lo que un profesor asignó a un alumno suyo — las reglas exigen filtrar por profesorId. */
   getEntrenamientosProfesor(profesorId: string, alumnoId: string, desde: string, hasta: string): Promise<EntrenamientoVirtual[]>
-  /** Crea o actualiza el plan de ese día (uno por alumno y día). Conserva si ya estaba completado. */
+  /** Todo lo planificado entre dos días, de todos los alumnos (solo admin: seguimiento). */
+  getEntrenamientosRango(desde: string, hasta: string): Promise<EntrenamientoVirtual[]>
+  /** Crea o actualiza el plan de ese día (uno por alumno y día). Conserva el avance del alumno. */
   guardarEntrenamiento(datos: EntrenamientoEditable): Promise<EntrenamientoVirtual>
   eliminarEntrenamiento(alumnoId: string, fecha: string): Promise<void>
-  /** Único cambio que puede hacer el alumno sobre un entrenamiento. */
-  marcarEntrenamiento(alumnoId: string, fecha: string, completado: boolean): Promise<void>
+  /** Único cambio que puede hacer el alumno sobre un entrenamiento: su avance. */
+  actualizarProgreso(alumnoId: string, fecha: string, cambios: Partial<ProgresoEntrenamiento>): Promise<void>
 
   // ── Tiempos ───────────────────────────────────────────────
   getTiemposAlumno(alumnoId: string): Promise<TiempoVirtual[]>
@@ -42,6 +44,8 @@ export interface RepoVirtual {
   getCoachDeAlumno(alumnoId: string): Promise<CoachVirtual | null>
   /** Alumnos con Plan Virtual activo de un profesor; `null` = todos (admin). */
   getAlumnosVirtuales(profesorId: string | null): Promise<AlumnoVirtual[]>
+  /** Estudiantes con Plan Virtual vigente, tengan o no profe (solo admin). */
+  getAccesosVirtuales(): Promise<AccesoVirtual[]>
 }
 
 /** Un entrenamiento por alumno y día: el id lo hace imposible de duplicar (también en las reglas). */

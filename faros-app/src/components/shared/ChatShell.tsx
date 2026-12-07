@@ -30,13 +30,15 @@ export interface CanalItem {
   avisoSoloLectura?: string
 }
 
-export function ChatShell({ canales, yoId, cargando, onEnviar, sinCanales = 'Aún no tienes clases asignadas.' }: {
+export function ChatShell({ canales, yoId, cargando, onEnviar, sinCanales = 'Aún no tienes clases asignadas.', abrirId }: {
   canales: CanalItem[]
   yoId: string
   cargando?: boolean
   onEnviar: (canalId: string, texto: string) => Promise<void>
   /** Texto cuando no hay ningún canal para abrir. */
   sinCanales?: string
+  /** Canal que se abre solo en cuanto aparece en la lista (enlace directo a una conversación). */
+  abrirId?: string | null
 }) {
   const [activoId, setActivoId] = useState<string | null>(null)
   const [verHilo, setVerHilo] = useState(false) // controla el swap de pantalla en mobile
@@ -62,6 +64,14 @@ export function ChatShell({ canales, yoId, cargando, onEnviar, sinCanales = 'Aú
       setVerHilo(false)
     }
   }, [activoId, canales])
+
+  const abrioPedido = useRef(false)
+  useEffect(() => {
+    if (!abrirId || abrioPedido.current || !canales.some((c) => c.id === abrirId)) return
+    abrioPedido.current = true
+    setActivoId(abrirId)
+    setVerHilo(true)
+  }, [abrirId, canales])
 
   const activo = canales.find((c) => c.id === activoId) ?? null
   const { mensajes } = useCanalMensajes(activo?.id ?? null)

@@ -24,7 +24,14 @@ export default function MensajesStaffPage() {
   const { authorized, loading, user } = useRoleGuard([...STAFF])
   const [alumnos, setAlumnos] = useState<AlumnoVirtual[]>([])
   const [cargando, setCargando] = useState(true)
+  const [abrirId, setAbrirId] = useState<string | null>(null)
   const esProfesor = user?.rol === 'profesor'
+
+  // ?alumno=<uid> (desde el seguimiento) abre directo el chat con ese alumno.
+  useEffect(() => {
+    const alumno = new URLSearchParams(window.location.search).get('alumno')
+    if (user && esProfesor && alumno) setAbrirId(canalPrivado(user.uid, alumno))
+  }, [user, esProfesor])
 
   useEffect(() => {
     if (!user) return
@@ -39,9 +46,9 @@ export default function MensajesStaffPage() {
     const lista: CanalItem[] = [{
       id: CANAL_AULA_VIRTUAL,
       titulo: 'Aula Virtual',
-      subtitulo: 'Anuncios para todos los usuarios',
+      subtitulo: 'Anuncios para todos los alumnos virtuales',
       icon: 'campaign',
-      vacio: 'Aún no hay anuncios. Escribe el primero: lo verán todos los usuarios.',
+      vacio: 'Aún no hay anuncios. Escribe el primero: lo verán todos los alumnos con Plan Virtual.',
       placeholder: 'Publica un aviso para todos…',
     }]
     if (user && esProfesor) {
@@ -78,6 +85,7 @@ export default function MensajesStaffPage() {
             cargando={cargando}
             onEnviar={enviar}
             sinCanales="Elige una conversación."
+            abrirId={abrirId}
           />
         </Reveal>
       </div>

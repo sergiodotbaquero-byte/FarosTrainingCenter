@@ -2,9 +2,10 @@
 
 // ============================================================
 // FAROS — Zona Virtual · pestañas del staff
-// Une las herramientas del profesor/admin para la Zona Virtual: rutinas
-// en video (el Plan Virtual de siempre), planificador por día, mensajes
-// (Aula Virtual + chats privados) y biblioteca. "Rutinas en video" es
+// Une las herramientas del profesor/admin para la Zona Virtual: alumnos
+// (seguimiento), rutinas en video (el Plan Virtual de siempre),
+// planificador por día, mensajes (Aula Virtual + chats privados) y
+// biblioteca. "Rutinas en video" es
 // solo del profesor: el admin las gestiona desde /admin/planes.
 // ============================================================
 
@@ -14,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Icono } from '../ui'
 
 const PESTANAS = [
+  { href: '/portal/virtual/alumnos', label: 'Alumnos', icono: 'groups', soloProfesor: false },
   { href: '/portal/virtual', label: 'Rutinas en video', icono: 'smart_display', soloProfesor: true },
   { href: '/portal/virtual/planificador', label: 'Planificador', icono: 'calendar_month', soloProfesor: false },
   { href: '/portal/virtual/mensajes', label: 'Mensajes', icono: 'forum', soloProfesor: false },

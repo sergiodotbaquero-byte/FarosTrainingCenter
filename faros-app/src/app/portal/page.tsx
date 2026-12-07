@@ -17,6 +17,7 @@ import { getFirebase } from '@/lib/firebase'
 import type { Clase } from '@/lib/types'
 import { CalendarioEntrenador } from '@/components/portal/CalendarioEntrenador'
 import { SolicitudesPendientes } from '@/components/portal/SolicitudesPendientes'
+import { ResumenZonaVirtual } from '@/components/virtual/staff/ResumenZonaVirtual'
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
@@ -113,6 +114,13 @@ export default function PortalPage() {
         <Reveal delay={0.08}>
           <SolicitudesPendientes />
         </Reveal>
+
+        {/* ── Alumnos virtuales: avance y lo que reportan ── */}
+        {user && (
+          <Reveal delay={0.09}>
+            <ResumenZonaVirtual uid={user.uid} rol={user.rol} />
+          </Reveal>
+        )}
 
         {/* ── Calendario (plan de clase + asistencia por día) ── */}
         <Reveal delay={0.1}>

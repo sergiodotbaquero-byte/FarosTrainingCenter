@@ -12,7 +12,7 @@
 import { getFirebase } from '@/lib/firebase'
 import { getRutinaAlumno, getRutinasProfesor, getTodasRutinasVirtuales } from '@/lib/firestore'
 import { entrenamientoId, type RepoVirtual } from './repo'
-import type { EntrenamientoVirtual, RecursoVirtual, TiempoVirtual } from './tipos'
+import type { AlumnoVirtual, EntrenamientoVirtual, RecursoVirtual, TiempoVirtual } from './tipos'
 
 const C_ENTRENAMIENTOS = 'virtual_entrenamientos'
 const C_TIEMPOS = 'virtual_tiempos'
@@ -26,6 +26,12 @@ async function fs() {
 // snap.id (el path real) siempre gana sobre cualquier `id` guardado dentro de los datos.
 function conId<T>(snap: { id: string; data: () => unknown }): T {
   return { ...(snap.data() as object), id: snap.id } as T
+}
+
+// Los planes guardados antes de las tareas (ejercicios, avance, comentario) no traen esos campos.
+function aEntrenamiento(snap: { id: string; data: () => unknown }): EntrenamientoVirtual {
+  const e = conId<EntrenamientoVirtual>(snap)
+  return { ...e, ejercicios: e.ejercicios ?? [], hechas: e.hechas ?? [], esfuerzo: e.esfuerzo ?? null, comentario: e.comentario ?? null }
 }
 
 // creadoEn de una marca llega como Timestamp (serverTimestamp, lo exigen las
@@ -50,7 +56,7 @@ export const repoFirestore: RepoVirtual = {
       where('fecha', '<=', hasta),
       orderBy('fecha', 'asc'),
     ))
-    return snap.docs.map((d) => conId<EntrenamientoVirtual>(d))
+    return snap.docs.map(aEntrenamiento)
   },
 
   async getEntrenamientosProfesor(profesorId, alumnoId, desde, hasta) {
@@ -63,7 +69,13 @@ export const repoFirestore: RepoVirtual = {
       where('fecha', '<=', hasta),
       orderBy('fecha', 'asc'),
     ))
-    return snap.docs.map((d) => conId<EntrenamientoVirtual>(d))
+    return snap.docs.map(aEntrenamiento)
+  },
+
+  async getEntrenamientosRango(desde, hasta) {
+    const { db, collection, query, where, getDocs } = await fs()
+    const snap = await getDocs(query(collection(db, C_ENTRENAMIENTOS), where('fecha', '>=', desde), where('fecha', '<=', hasta)))
+    return snap.docs.map(aEntrenamiento)
   },
 
   async guardarEntrenamiento(datos) {
@@ -80,14 +92,15 @@ export const repoFirestore: RepoVirtual = {
       distanciaM: datos.distanciaM,
       lugar: datos.lugar,
       enlace: datos.enlace,
+      ejercicios: datos.ejercicios,
     }
 
     // Si ya existe se actualiza SOLO el contenido: las reglas no dejan al
-    // profesor tocar completado/completadoEn (eso es del alumno).
+    // profesor tocar el avance del alumno.
     const existente = await getDoc(ref)
     if (existente.exists()) {
       await updateDoc(ref, { ...contenido, actualizadoEn: ahora })
-      return { ...(existente.data() as object), ...contenido, actualizadoEn: ahora, id } as EntrenamientoVirtual
+      return { ...aEntrenamiento(existente), ...contenido, actualizadoEn: ahora }
     }
 
     const nuevo = {
@@ -95,8 +108,11 @@ export const repoFirestore: RepoVirtual = {
       profesorId: datos.profesorId,
       fecha: datos.fecha,
       ...contenido,
+      hechas: [],
       completado: false,
       completadoEn: null,
+      esfuerzo: null,
+      comentario: null,
       creadoEn: ahora,
       actualizadoEn: ahora,
     }
@@ -109,12 +125,9 @@ export const repoFirestore: RepoVirtual = {
     await deleteDoc(doc(db, C_ENTRENAMIENTOS, entrenamientoId(alumnoId, fecha)))
   },
 
-  async marcarEntrenamiento(alumnoId, fecha, completado) {
+  async actualizarProgreso(alumnoId, fecha, cambios) {
     const { db, doc, updateDoc } = await fs()
-    await updateDoc(doc(db, C_ENTRENAMIENTOS, entrenamientoId(alumnoId, fecha)), {
-      completado,
-      completadoEn: completado ? Date.now() : null,
-    })
+    await updateDoc(doc(db, C_ENTRENAMIENTOS, entrenamientoId(alumnoId, fecha)), cambios)
   },
 
   // ── Tiempos ─────────────────────────────────────────────────
@@ -195,11 +208,24 @@ export const repoFirestore: RepoVirtual = {
 
   async getAlumnosVirtuales(profesorId) {
     const rutinas = profesorId ? await getRutinasProfesor(profesorId) : await getTodasRutinasVirtuales()
-    const porAlumno = new Map<string, { uid: string; nombre: string; profesorId: string }>()
+    const porAlumno = new Map<string, AlumnoVirtual>()
     for (const r of rutinas) {
       if (r.estado !== 'activa') continue
-      porAlumno.set(r.alumnoId, { uid: r.alumnoId, nombre: r.nombre_alumno ?? 'Alumno', profesorId: r.profesorId })
+      porAlumno.set(r.alumnoId, {
+        uid: r.alumnoId, nombre: r.nombre_alumno ?? 'Alumno', profesorId: r.profesorId, nombreProfesor: r.nombre_profesor ?? 'Profesor',
+      })
     }
     return [...porAlumno.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  },
+
+  async getAccesosVirtuales() {
+    const { db, collection, query, where, getDocs } = await fs()
+    const snap = await getDocs(query(collection(db, 'usuarios'), where('accesoVirtual.hasta', '>', Date.now())))
+    return snap.docs.flatMap((d) => {
+      const u = d.data() as { rol?: string; nombres?: string; apellidos?: string; accesoVirtual: { hasta: number; nombre?: string } }
+      if (u.rol !== 'estudiante') return []
+      const nombre = [u.nombres, u.apellidos].filter(Boolean).join(' ') || u.accesoVirtual.nombre || 'Alumno'
+      return [{ uid: d.id, nombre, hasta: u.accesoVirtual.hasta }]
+    })
   },
 }

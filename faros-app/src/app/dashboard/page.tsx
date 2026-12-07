@@ -26,7 +26,8 @@ import { faseDeSuscripcion, cuposDisponibles, parseVencimiento } from '@/lib/mat
 import { calcularRacha } from '@/lib/racha'
 import { dowColombia, fechaIsoColombia, inicioDiaColombia } from '@/lib/recurrencia'
 import { listaSuscripciones } from '@/lib/types'
-import { soloPlanVirtualVigente } from '@/lib/virtual/acceso'
+import { soloPlanVirtualVigente, suscripcionVirtualActiva } from '@/lib/virtual/acceso'
+import { TarjetaZonaVirtual } from '@/components/virtual/TarjetaZonaVirtual'
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
@@ -460,6 +461,10 @@ export default function DashboardPage() {
             </div>
           </Reveal>
         )}
+
+        <Reveal delay={0.03}>
+          <TarjetaZonaVirtual activa={!!suscripcionVirtualActiva(user)} />
+        </Reveal>
 
         {/* Banner de solicitud personalizada en revisión */}
         {solicitudPersonal?.estado === 'pendiente' && (

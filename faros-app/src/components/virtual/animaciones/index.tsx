@@ -6,12 +6,13 @@
 // biblioteca por `animacionId`) y su reproductor: pausa, cámara lenta
 // (0.5×), arrastrar para ir a cualquier punto del ciclo y rótulo de la
 // fase actual. Con "reducir movimiento" activado en el sistema arranca
-// en pausa. Cada una se ve en 3D (modelo anatómico, Escena3D) con el
-// dibujo 2D como respaldo y como alternativa. Para agregar una:
-// movimiento en cuerpo3d/movimientos.ts, escena en escenas.tsx (a mano o
-// con escenaSilueta, después de correr scripts/cuerpo3d.mjs), entrada
-// aquí, id en AnimacionId (tipos.ts), en la lista de firestore.rules y en
-// la de tests/firestore-rules/virtual-recursos.test.mjs.
+// en pausa. Cada una se ve en 3D (modelo anatómico, Escena3D); el dibujo
+// 2D queda de emergencia, para el equipo que no puede con el 3D. Para
+// agregar una: movimiento en cuerpo3d/movimientos.ts, escena en
+// escenas.tsx (a mano o con escenaSilueta, después de correr
+// scripts/cuerpo3d.mjs), entrada aquí, su foto 3D (scripts/miniaturas3d.mjs),
+// id en AnimacionId (tipos.ts), en la lista de firestore.rules y en la de
+// tests/firestore-rules/virtual-recursos.test.mjs.
 // ============================================================
 
 import { useEffect, useState, type ReactElement } from 'react'
@@ -96,11 +97,40 @@ function useMovimientoReducido() {
   return reducido
 }
 
-/** Cuadro fijo de una animación — miniatura de tarjeta, sin animar. */
+/** Foto del modelo 3D de cada animación (scripts/miniaturas3d.mjs): miniatura de la biblioteca y portada del reproductor. */
+export const fotoAnimacion = (id: AnimacionId) => `/media/cuerpo3d/miniaturas/${id}.webp`
+
+/** Miniatura de tarjeta: la foto del modelo 3D. Si no está (animación nueva sin foto todavía), el cuadro 2D. */
 export function MiniaturaAnimacion({ id }: { id: AnimacionId }) {
+  const [sinFoto, setSinFoto] = useState(false)
   const { Escena, tMiniatura } = ANIMACIONES[id]
-  return <Escena t={tMiniatura} />
+  if (sinFoto) return <Escena t={tMiniatura} />
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={fotoAnimacion(id)}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setSinFoto(true)}
+      className="absolute inset-0 w-full h-full object-cover"
+    />
+  )
 }
+
+/** Por qué se ve el dibujo 2D en vez del modelo 3D. */
+type Motivo2D = 'sin-webgl' | 'lento' | 'contexto' | 'elegido'
+
+const AVISO_2D: Record<Motivo2D, string> = {
+  'sin-webgl': 'Este equipo no pudo abrir el modelo 3D, así que ves la versión simple.',
+  lento: 'El modelo 3D iba muy lento en este equipo, así que pasamos a la versión simple.',
+  contexto: 'El modelo 3D se detuvo en este equipo, así que pasamos a la versión simple.',
+  elegido: 'Estás viendo la versión simple de la animación.',
+}
+
+// Si el equipo no dio la talla (o la persona eligió la versión simple), las demás animaciones de la visita abren
+// directo en 2D; al recargar la página se vuelve a intentar el 3D.
+let preferencia2d: Motivo2D | null = null
 
 export function ReproductorAnimacion({ id }: { id: AnimacionId }) {
   const def = ANIMACIONES[id]
@@ -108,8 +138,8 @@ export function ReproductorAnimacion({ id }: { id: AnimacionId }) {
   const [t, setT] = useState(def.tMiniatura)
   const [reproduciendo, setReproduciendo] = useState(false)
   const [lenta, setLenta] = useState(false)
-  const [modo, setModo] = useState<'3d' | '2d'>('3d')
-  const [sin3d, setSin3d] = useState(false)
+  const [motivo2d, setMotivo2d] = useState<Motivo2D | null>(preferencia2d)
+  const [intento, setIntento] = useState(0)
 
   // Arranca solo si el sistema no pidió reducir el movimiento.
   useEffect(() => { setReproduciendo(!reducido) }, [reducido])
@@ -129,15 +159,37 @@ export function ReproductorAnimacion({ id }: { id: AnimacionId }) {
     return () => cancelAnimationFrame(raf)
   }, [reproduciendo, velocidad, def.duracionMs])
 
+  function pasarA2d(motivo: Motivo2D) {
+    if (motivo !== 'sin-webgl') preferencia2d = motivo
+    setMotivo2d(motivo)
+  }
+
+  function volverA3d() {
+    preferencia2d = null
+    setMotivo2d(null)
+    setIntento((n) => n + 1)
+  }
+
   const iFase = Math.max(0, def.fases.findIndex((f) => t <= f.hasta))
   const fase = def.fases[iFase] ?? def.fases[def.fases.length - 1]
-  const en3d = modo === '3d' && !sin3d
+  const en3d = motivo2d === null
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#0c0c0c]">
         {en3d
-          ? <Escena3D key={id} id={id} nombre={def.nombre} t={t} fase={iFase} onFallo={() => setSin3d(true)} />
+          ? (
+            <Escena3D
+              key={`${id}-${intento}`}
+              id={id}
+              nombre={def.nombre}
+              foto={fotoAnimacion(id)}
+              t={t}
+              fase={iFase}
+              reproduciendo={reproduciendo}
+              onFallo={pasarA2d}
+            />
+          )
           : <def.Escena t={t} />}
       </div>
 
@@ -171,24 +223,6 @@ export function ReproductorAnimacion({ id }: { id: AnimacionId }) {
         >
           Cámara lenta
         </button>
-
-        {!sin3d && (
-          <div className="flex rounded-full border border-white/15 overflow-hidden" role="group" aria-label="Tipo de vista">
-            {(['3d', '2d'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setModo(m)}
-                aria-pressed={modo === m}
-                className={`label-caps text-[10px] px-3.5 py-2.5 select-none transition-colors ${
-                  modo === m ? 'bg-white text-black' : 'bg-white/[0.04] text-[var(--color-on-surface-variant)] hover:text-white'
-                }`}
-              >
-                {m.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
@@ -197,15 +231,30 @@ export function ReproductorAnimacion({ id }: { id: AnimacionId }) {
         {en3d && <LeyendaMusculos roles={MOVIMIENTOS[id].musculos[iFase] ?? {}} />}
       </div>
 
-      {sin3d && (
-        <p className="text-[12px] text-[var(--color-on-surface-variant)]">
-          Este equipo no pudo mostrar el modelo 3D, así que ves el dibujo 2D.
-        </p>
-      )}
-      {en3d && (
-        <p className="text-[10px] leading-relaxed text-white/40">
-          Arrastra para girar la figura. Modelo 3D: {CREDITO_MODELO}
-        </p>
+      {en3d ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="text-[10px] leading-relaxed text-white/40 min-w-0 flex-1">
+            Arrastra para girar la figura. Modelo 3D: {CREDITO_MODELO}
+          </p>
+          <button
+            type="button"
+            onClick={() => pasarA2d('elegido')}
+            className="text-[11px] text-[var(--color-on-surface-variant)] underline underline-offset-2 hover:text-white py-2 [@media(pointer:coarse)]:min-h-[44px]"
+          >
+            ¿Se traba? Ver la versión simple
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] px-4 py-3">
+          <p className="text-[12px] text-[var(--color-on-surface-variant)]">{AVISO_2D[motivo2d]}</p>
+          <button
+            type="button"
+            onClick={volverA3d}
+            className="label-caps text-[10px] px-3.5 py-2.5 rounded-full border border-white/15 bg-white/[0.04] text-white hover:border-white/30 flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
+          >
+            <Icono nombre="view_in_ar" className="text-[16px]" />Volver al modelo 3D
+          </button>
+        </div>
       )}
     </div>
   )

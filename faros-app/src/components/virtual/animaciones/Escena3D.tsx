@@ -4,9 +4,10 @@
 // FAROS — Zona Virtual · escena 3D de una animación
 // Lienzo del modelo anatómico human-muscle-rig. El motor (three.js) se
 // descarga recién aquí, al abrir la animación. El reproductor sigue
-// mandando: le pasa el instante del ciclo (`t`) y la fase. Si el equipo
-// no tiene WebGL o el modelo no carga, avisa con `onFallo` y el
-// reproductor vuelve al dibujo 2D.
+// mandando: le pasa el instante del ciclo (`t`) y la fase. Mientras
+// carga muestra la foto del modelo. Si el equipo no tiene WebGL, el modelo
+// no carga, se cae el contexto gráfico o va muy lento aun bajando la
+// resolución, avisa con `onFallo` y el reproductor pasa al dibujo 2D.
 // ============================================================
 
 import { useEffect, useRef, useState } from 'react'
@@ -33,12 +34,20 @@ export const CREDITO_MODELO =
   'Adapted from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International ' +
   '(https://dbarchive.biosciencedbc.jp/en/bodyparts3d/).'
 
-export function Escena3D({ id, nombre, t, fase, onFallo }: {
+/** Cuadros más lentos que esto (mediana, ~18 por segundo) son un equipo que no da la talla. */
+const CUADRO_LENTO_MS = 55
+/** Se juzga cada tanto tiempo de animación a la vista: así un equipo a 1 cuadro por segundo también cae en 2D pronto. */
+const TANDA_MS = 5000
+
+export function Escena3D({ id, nombre, foto, t, fase, reproduciendo, onFallo }: {
   id: AnimacionId
   nombre: string
+  /** Foto del modelo en ese instante: se ve mientras carga el 3D. */
+  foto: string
   t: number
   fase: number
-  onFallo: () => void
+  reproduciendo: boolean
+  onFallo: (motivo: 'sin-webgl' | 'lento' | 'contexto') => void
 }) {
   const caja = useRef<HTMLDivElement>(null)
   const [motor, setMotor] = useState<Motor | null>(null)
@@ -50,7 +59,7 @@ export function Escena3D({ id, nombre, t, fase, onFallo }: {
     let vivo = true
     let creado: Motor | null = null
     import('./cuerpo3d/motor')
-      .then(({ crearMotor }) => crearMotor(caja.current!, MOVIMIENTOS[id]))
+      .then(({ crearMotor }) => crearMotor(caja.current!, MOVIMIENTOS[id], () => { if (vivo) fallo.current('contexto') }))
       .then((m) => {
         if (!vivo) return m.dispose()
         creado = m
@@ -58,7 +67,7 @@ export function Escena3D({ id, nombre, t, fase, onFallo }: {
       })
       .catch((e) => {
         console.error('[Zona Virtual 3D]', e)
-        if (vivo) fallo.current()
+        if (vivo) fallo.current('sin-webgl')
       })
     return () => {
       vivo = false
@@ -68,6 +77,39 @@ export function Escena3D({ id, nombre, t, fase, onFallo }: {
   }, [id])
 
   useEffect(() => { motor?.pose(t) }, [motor, t])
+
+  // Con la animación andando se miden los cuadros, por tandas (también si el equipo se pone lento después, por
+  // calor). Una tanda lenta baja la resolución; otra lenta con la resolución ya al mínimo pasa a 2D.
+  useEffect(() => {
+    if (!motor || !reproduciendo) return
+    let raf = 0
+    let ultimo = 0
+    let tanda: number[] = []
+    let ms = 0
+    // Con la pestaña oculta no hay cuadros: el primero al volver mide ese rato, no al equipo.
+    const alCambiarVisibilidad = () => { ultimo = 0 }
+    document.addEventListener('visibilitychange', alCambiarVisibilidad)
+    const medir = (ahora: number) => {
+      if (ultimo && document.visibilityState === 'visible') {
+        const dt = Math.min(ahora - ultimo, 1000) // una pausa del sistema cuenta como un cuadro lento, no como diez
+        tanda.push(dt)
+        ms += dt
+        if (ms >= TANDA_MS) {
+          const mediana = tanda.sort((a, b) => a - b)[tanda.length >> 1]
+          tanda = []
+          ms = 0
+          if (mediana > CUADRO_LENTO_MS && !motor.bajarResolucion()) return fallo.current('lento')
+        }
+      }
+      ultimo = ahora
+      raf = requestAnimationFrame(medir)
+    }
+    raf = requestAnimationFrame(medir)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad)
+    }
+  }, [motor, reproduciendo])
   useEffect(() => { motor?.resaltar(MOVIMIENTOS[id].musculos[fase] ?? {}) }, [motor, id, fase])
 
   return (
@@ -80,9 +122,16 @@ export function Escena3D({ id, nombre, t, fase, onFallo }: {
         aria-label={`Modelo 3D: ${nombre}. Arrastra para girar la figura.`}
       />
       {!motor && (
-        <div className="absolute inset-0 flex items-center justify-center text-[13px] text-white/60" aria-live="polite">
-          Cargando el modelo 3D…
-        </div>
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={foto} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
+          <div className="absolute inset-0 flex items-center justify-center" aria-live="polite">
+            <span className="flex items-center gap-2.5 rounded-full bg-black/60 backdrop-blur-sm border border-white/10 px-4 py-2 text-[12px] text-white/80">
+              <span className="inline-block w-4 h-4 rounded-full border-2 border-white/20 border-t-[var(--color-primary-fixed)] animate-spin" aria-hidden="true" />
+              Cargando el modelo 3D…
+            </span>
+          </div>
+        </>
       )}
       {motor && (
         <div className="absolute top-2 right-2 flex flex-wrap justify-end gap-1" role="group" aria-label="Vista de cámara">

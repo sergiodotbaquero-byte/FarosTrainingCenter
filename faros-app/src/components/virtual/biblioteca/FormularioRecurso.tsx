@@ -10,7 +10,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Input } from '@/components/ui'
 import { CampoSelect, CampoTexto, Chip, Icono } from '../ui'
-import { LISTA_ANIMACIONES } from '../animaciones'
+import { LISTA_ANIMACIONES, MiniaturaAnimacion } from '../animaciones'
 import { CATEGORIAS_RECURSO, NIVELES_RECURSO } from '@/lib/virtual/recursos-incluidos'
 import { esUrlValida } from '@/lib/virtual/enlaces'
 import type { AnimacionId, CategoriaRecurso, NivelRecurso, RecursoEditable, RecursoVirtual, TipoRecurso } from '@/lib/virtual/tipos'
@@ -82,9 +82,14 @@ export function FormularioRecurso({ inicial, onGuardar, onCancelar }: {
           </p>
         </div>
       ) : (
-        <CampoSelect label="Animación" value={animacionId} onChange={(v) => setAnimacionId(v as AnimacionId)}>
-          {LISTA_ANIMACIONES.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-        </CampoSelect>
+        <div>
+          <CampoSelect label="Animación" value={animacionId} onChange={(v) => setAnimacionId(v as AnimacionId)}>
+            {LISTA_ANIMACIONES.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+          </CampoSelect>
+          <div className="relative mt-3 aspect-video max-w-sm rounded-xl overflow-hidden border border-white/10 bg-black">
+            <MiniaturaAnimacion key={animacionId} id={animacionId} />
+          </div>
+        </div>
       )}
 
       {error && (

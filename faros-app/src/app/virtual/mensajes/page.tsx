@@ -5,7 +5,7 @@
 // Dos modalidades, nada más:
 //   · Chat privado: 1 a 1 entre el alumno y su entrenador (canal dm:
 //     que ya usa el chat presencial, con sus mismas reglas).
-//   · Aula Virtual: canal general de anuncios para todos los usuarios.
+//   · Aula Virtual: canal general de anuncios para todos los alumnos virtuales.
 //     Para el alumno es SOLO LECTURA (la UI oculta el campo de texto y
 //     firestore.rules niega la escritura); escriben admin y profesores.
 // ============================================================
@@ -31,7 +31,7 @@ export default function MensajesVirtualPage() {
 
 function Mensajes() {
   const { user } = useAuth()
-  const { coach, cargando } = useCoach(user?.uid)
+  const { coach, cargando, error: errorCoach } = useCoach(user?.uid)
   const [foto, setFoto] = useState<string | null>(null)
 
   // La foto del entrenador es opcional: si la API no responde, el chat sigue con su ícono.
@@ -99,7 +99,9 @@ function Mensajes() {
       {!cargando && !coach && (
         <p className="text-[13px] text-[var(--color-on-surface-variant)]/70 flex items-start gap-2">
           <Icono nombre="info" className="text-[18px] shrink-0" />
-          Aún no tienes un entrenador asignado. En cuanto se apruebe tu pago podrás escribirle aquí.
+          {errorCoach
+            ? 'No pudimos cargar a tu entrenador. Revisa tu conexión y recarga la página para escribirle.'
+            : 'Aún no tienes un entrenador asignado. En cuanto se apruebe tu pago podrás escribirle aquí.'}
         </p>
       )}
     </div>

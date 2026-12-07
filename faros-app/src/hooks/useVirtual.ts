@@ -13,7 +13,7 @@ import * as datos from '@/lib/virtual/datos'
 import { indexarPorFecha, type MapaEntrenamientos } from '@/lib/virtual/carga'
 import { RECURSOS_INCLUIDOS } from '@/lib/virtual/recursos-incluidos'
 import type {
-  CoachVirtual, RecursoEditable, RecursoVirtual, TiempoNuevo, TiempoVirtual,
+  CoachVirtual, ProgresoEntrenamiento, RecursoEditable, RecursoVirtual, TiempoNuevo, TiempoVirtual,
 } from '@/lib/virtual/tipos'
 
 // ── Entrenamientos del alumno ───────────────────────────────
@@ -37,16 +37,22 @@ export function useEntrenamientos(alumnoId: string | undefined, desde: string, h
     return () => { activo = false }
   }, [alumnoId, desde, hasta])
 
-  /** Marca o desmarca un día. Lanza si falla (ya revertido) para que la UI avise. */
-  const marcar = useCallback(async (fecha: string, completado: boolean) => {
+  /**
+   * Guarda el avance del alumno en un día (lo marcado, terminado, esfuerzo, comentario).
+   * La hora de terminado la pone esto, solo cuando cambia. Lanza si falla (ya revertido) para que la UI avise.
+   */
+  const actualizar = useCallback(async (fecha: string, cambios: Partial<Omit<ProgresoEntrenamiento, 'completadoEn'>>) => {
     if (!alumnoId) return
     const previo = mapaRef.current.get(fecha)
     if (!previo) return
     const aplicar = (e: typeof previo) => setMapa((m) => new Map(m).set(fecha, e))
+    const final = cambios.completado !== undefined && cambios.completado !== previo.completado
+      ? { ...cambios, completadoEn: cambios.completado ? Date.now() : null }
+      : cambios
 
-    aplicar({ ...previo, completado, completadoEn: completado ? Date.now() : null })
+    aplicar({ ...previo, ...final })
     try {
-      await datos.marcarEntrenamiento(alumnoId, fecha, completado)
+      await datos.actualizarProgreso(alumnoId, fecha, final)
     } catch (e) {
       console.error(e)
       aplicar(previo)
@@ -54,7 +60,7 @@ export function useEntrenamientos(alumnoId: string | undefined, desde: string, h
     }
   }, [alumnoId])
 
-  return { mapa, cargando, refrescando, error, marcar }
+  return { mapa, cargando, refrescando, error, actualizar }
 }
 
 // ── Tiempos del alumno ──────────────────────────────────────
@@ -173,16 +179,18 @@ export function useRecursos() {
 export function useCoach(alumnoId: string | undefined) {
   const [coach, setCoach] = useState<CoachVirtual | null>(null)
   const [cargando, setCargando] = useState(true)
+  // Que falle la consulta no es lo mismo que no tener entrenador: la pantalla lo dice distinto.
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     if (!alumnoId) return
     let activo = true
     datos.getCoachDeAlumno(alumnoId)
-      .then((c) => { if (activo) setCoach(c) })
-      .catch(console.error)
+      .then((c) => { if (activo) { setCoach(c); setError(false) } })
+      .catch((e) => { console.error(e); if (activo) setError(true) })
       .finally(() => { if (activo) setCargando(false) })
     return () => { activo = false }
   }, [alumnoId])
 
-  return { coach, cargando }
+  return { coach, cargando, error }
 }

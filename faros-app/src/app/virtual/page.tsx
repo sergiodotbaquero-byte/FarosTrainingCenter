@@ -20,7 +20,7 @@ import { CalendarioCarga, LeyendaCarga, TablaCarga } from '@/components/virtual/
 import { GraficaCargaMes } from '@/components/virtual/dashboard/GraficaCargaMes'
 import { GraficaEvolucion } from '@/components/virtual/dashboard/GraficaEvolucion'
 import { BotonVistaTabla } from '@/components/virtual/charts/Tooltip'
-import { useCoach, useEntrenamientos, useTiempos } from '@/hooks/useVirtual'
+import { useCoach, useEntrenamientos, useRecursos, useTiempos } from '@/hooks/useVirtual'
 import { suscripcionVirtualActiva, vencimientoMs } from '@/lib/virtual/acceso'
 import { cargaDiariaDelMes, cicloDeSuscripcion, progresoEnRango } from '@/lib/virtual/carga'
 import { MESES, etiquetaDia, hoyIso, mesDe, rangoDeMeses, sumarMeses, ventanaMeses, type MesRef } from '@/lib/virtual/fechas'
@@ -70,7 +70,8 @@ function Panel() {
   const desde = ventana.desde < ciclo.desde ? ventana.desde : ciclo.desde
   const hasta = ventana.hasta > ciclo.hasta ? ventana.hasta : ciclo.hasta
 
-  const { mapa, cargando, refrescando, error, marcar } = useEntrenamientos(uid, desde, hasta)
+  const { mapa, cargando, refrescando, error, actualizar } = useEntrenamientos(uid, desde, hasta)
+  const { recursos } = useRecursos()
   const { coach } = useCoach(uid)
   const { tiempos, cargando: cargandoTiempos } = useTiempos(uid)
 
@@ -112,7 +113,8 @@ function Panel() {
             proximo={proximo}
             cargando={cargando}
             error={error}
-            onMarcar={marcar}
+            recursos={recursos}
+            onActualizar={actualizar}
           />
         </Reveal>
         <div className="lg:col-span-5 grid gap-6 content-start">
@@ -176,7 +178,7 @@ function Panel() {
             <Card padding="lg" className={`${RELLENO} mt-6`}>
               <p className="label-caps text-[var(--color-primary-fixed)] mb-5 tracking-[0.25em]">Detalle del día</p>
               {detalleSeleccion ? (
-                <DetalleEntrenamiento fecha={seleccion} hoy={hoy} entrenamiento={detalleSeleccion} onMarcar={marcar} />
+                <DetalleEntrenamiento fecha={seleccion} hoy={hoy} entrenamiento={detalleSeleccion} recursos={recursos} onActualizar={actualizar} />
               ) : (
                 <EstadoVacio
                   icono="event_busy"

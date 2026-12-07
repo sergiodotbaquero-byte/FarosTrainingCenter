@@ -7,9 +7,10 @@
 // ============================================================
 
 // ── virtual_entrenamientos/{alumnoId}_{fecha} ───────────────
-// Un entrenamiento por alumno y día. El profesor/admin escribe todo el
-// contenido; el alumno dueño SOLO puede tocar completado/completadoEn
-// (mismo patrón que rutinas_virtuales/sesiones — ver firestore.rules).
+// Un entrenamiento por alumno y día. El profesor/admin escribe el
+// contenido (series y ejercicios de la biblioteca); el alumno dueño SOLO
+// su avance: qué hizo, si lo terminó, qué tan duro fue y un comentario
+// para su profe (ver firestore.rules).
 
 /** 0 = descanso · 1 recuperación · 2 suave · 3 moderada · 4 alta · 5 máxima */
 export type NivelCarga = 0 | 1 | 2 | 3 | 4 | 5
@@ -29,17 +30,30 @@ export interface EntrenamientoVirtual {
   distanciaM: number | null
   lugar: string | null        // piscina/sede o "En vivo · Meet": la ubicación de la clase
   enlace: string | null       // sala de la clase en vivo o video de apoyo
-  completado: boolean
+  ejercicios: string[]        // ids de la biblioteca que el profe asignó ese día (máx. MAX_EJERCICIOS_DIA)
+  // Del alumno:
+  hechas: string[]            // lo que ya marcó: `s<n>` = línea n de las series, `e:<id>` = un ejercicio
+  completado: boolean         // todo hecho
   completadoEn: number | null
+  esfuerzo: number | null     // 1–10, qué tan duro le pareció
+  comentario: string | null   // nota para su profe
   creadoEn: number
   actualizadoEn: number
 }
+
+export const MAX_EJERCICIOS_DIA = 8
+
+/** Lo único que el alumno puede cambiar de su entrenamiento. */
+export type ProgresoEntrenamiento = Pick<
+  EntrenamientoVirtual,
+  'hechas' | 'completado' | 'completadoEn' | 'esfuerzo' | 'comentario'
+>
 
 /** Datos que escribe el profesor — el resto lo maneja el alumno o el sistema. */
 export type EntrenamientoEditable = Pick<
   EntrenamientoVirtual,
   'alumnoId' | 'profesorId' | 'fecha' | 'tipo' | 'titulo' | 'descripcion' | 'carga'
-  | 'duracionMin' | 'distanciaM' | 'lugar' | 'enlace'
+  | 'duracionMin' | 'distanciaM' | 'lugar' | 'enlace' | 'ejercicios'
 >
 
 // ── virtual_tiempos/{id} ────────────────────────────────────
@@ -109,6 +123,14 @@ export interface AlumnoVirtual {
   uid: string
   nombre: string
   profesorId: string
+  nombreProfesor: string
+}
+
+/** Estudiante con Plan Virtual vigente (usuarios/{uid}.accesoVirtual): lo ve el admin en el seguimiento. */
+export interface AccesoVirtual {
+  uid: string
+  nombre: string
+  hasta: number
 }
 
 export interface CoachVirtual {

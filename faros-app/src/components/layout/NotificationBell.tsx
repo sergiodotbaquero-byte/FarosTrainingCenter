@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import { useAuth } from '@/contexts/AuthContext'
-import { getFirebase } from '@/lib/firebase'
+import { getFirebase, MOCK_MODE } from '@/lib/firebase'
 import { cuando } from '@/lib/mensajes'
 import type { Notificacion, TipoNotificacion } from '@/lib/types'
 
@@ -76,7 +76,8 @@ export function NotificationBell() {
   }, [])
 
   useEffect(() => {
-    if (!user?.uid) return
+    // En el modo demo (sin credenciales) no hay Firestore al que escuchar.
+    if (!user?.uid || MOCK_MODE) return
     let unsub = () => {}
     let cancelado = false
     ;(async () => {

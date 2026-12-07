@@ -16,14 +16,10 @@ import { Chip, EncabezadoPagina, EstadoVacio, Icono, Reveal } from '@/components
 import { Modal } from '@/components/virtual/Modal'
 import { RecursoCard } from '@/components/virtual/biblioteca/RecursoCard'
 import { FormularioRecurso } from '@/components/virtual/biblioteca/FormularioRecurso'
-import { ANIMACIONES, ReproductorAnimacion } from '@/components/virtual/animaciones'
+import { VisorRecurso, abrirRecurso, type Visor } from '@/components/virtual/biblioteca/VisorRecurso'
 import { useRecursos } from '@/hooks/useVirtual'
-import { CATEGORIAS_RECURSO, etiquetaCategoria, etiquetaNivel } from '@/lib/virtual/recursos-incluidos'
-import { embedUrlFromVideoUrl } from '@/lib/video'
-import { urlSegura } from '@/lib/virtual/enlaces'
+import { CATEGORIAS_RECURSO } from '@/lib/virtual/recursos-incluidos'
 import type { CategoriaRecurso, RecursoVirtual } from '@/lib/virtual/tipos'
-
-type Visor = { recurso: RecursoVirtual; embed: string | null }
 
 export default function BibliotecaPage() {
   return (
@@ -57,13 +53,7 @@ function Biblioteca() {
     [recursos],
   )
 
-  function abrir(r: RecursoVirtual) {
-    if (r.tipo === 'animacion') return setVisor({ recurso: r, embed: null })
-    const embed = embedUrlFromVideoUrl(r.url ?? '')
-    if (embed) return setVisor({ recurso: r, embed })
-    const segura = urlSegura(r.url)
-    if (segura) window.open(segura, '_blank', 'noopener,noreferrer')
-  }
+  const abrir = (r: RecursoVirtual) => setVisor(abrirRecurso(r))
 
   return (
     <div className="space-y-8">
@@ -124,39 +114,7 @@ function Biblioteca() {
         </div>
       )}
 
-      {/* Visor: animación nativa o video embebido */}
-      <Modal abierto={!!visor} titulo={visor?.recurso.titulo ?? ''} onCerrar={() => setVisor(null)}>
-        {visor && (
-          <div className="space-y-5">
-            {visor.recurso.tipo === 'animacion' && visor.recurso.animacionId ? (
-              <ReproductorAnimacion id={visor.recurso.animacionId} />
-            ) : visor.embed ? (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/10">
-                <iframe
-                  src={visor.embed}
-                  title={visor.recurso.titulo}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2 text-[11px] text-[var(--color-on-surface-variant)]">
-              <span>{etiquetaCategoria(visor.recurso.categoria)}</span>·<span>{etiquetaNivel(visor.recurso.nivel)}</span>
-              {visor.recurso.tipo === 'animacion' && visor.recurso.animacionId && (<>·<span>{ANIMACIONES[visor.recurso.animacionId].nombre}</span></>)}
-            </div>
-            {visor.recurso.descripcion && (
-              <p className="text-[14px] text-[var(--color-on-surface)] leading-relaxed">{visor.recurso.descripcion}</p>
-            )}
-            {visor.embed && urlSegura(visor.recurso.url) && (
-              <a href={urlSegura(visor.recurso.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 label-caps text-[11px] text-[var(--color-primary-fixed)] hover:underline">
-                <Icono nombre="open_in_new" className="text-[16px]" />Abrir en otra pestaña
-              </a>
-            )}
-          </div>
-        )}
-      </Modal>
+      <VisorRecurso visor={visor} onCerrar={() => setVisor(null)} />
 
       {/* Crear / editar (staff) */}
       <Modal

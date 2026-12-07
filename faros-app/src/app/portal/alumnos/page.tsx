@@ -14,6 +14,7 @@ import { useRoleGuard } from '@/hooks/useRoleGuard'
 import { GuardedShell } from '@/components/layout/AppShell'
 import { Card, Badge } from '@/components/ui'
 import { getUsuarios, getClasesProfesor } from '@/lib/firestore'
+import { ResumenZonaVirtual } from '@/components/virtual/staff/ResumenZonaVirtual'
 import { listaSuscripciones } from '@/lib/types'
 import type { Usuario } from '@/lib/types'
 
@@ -120,6 +121,13 @@ export default function EstudiantesPage() {
             </Reveal>
           ))}
         </div>
+
+        {/* Los alumnos del Plan Virtual no se inscriben a clases: su avance vive en la Zona Virtual. */}
+        {user && (
+          <Reveal delay={0.12}>
+            <ResumenZonaVirtual uid={user.uid} rol={user.rol} />
+          </Reveal>
+        )}
 
         <Reveal delay={0.14}>
           <Card padding="none" className="overflow-hidden">

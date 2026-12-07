@@ -6,7 +6,8 @@
 // virtual. Lo que se guarda aquí es lo que el alumno ve como "plan de
 // clase de hoy", como color en su cronograma de 3 meses y como punto en
 // su gráfica de carga. El profesor solo ve a los alumnos que tiene
-// asignados; el admin, a todos.
+// asignados; el admin, a todos. `?alumno=<uid>&fecha=<yyyy-MM-dd>` abre
+// directo ese alumno y ese día (desde el seguimiento).
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react'
@@ -14,6 +15,7 @@ import { Card } from '@/components/ui'
 import { useRoleGuard } from '@/hooks/useRoleGuard'
 import { GuardedShell } from '@/components/layout/AppShell'
 import { BarraStaff } from '@/components/virtual/staff/BarraStaff'
+import { useRecursos } from '@/hooks/useVirtual'
 import { EditorEntrenamiento } from '@/components/virtual/staff/EditorEntrenamiento'
 import { CalendarioCarga, LeyendaCarga } from '@/components/virtual/dashboard/CalendarioCarga'
 import { CampoSelect, Chip, EncabezadoPagina, EstadoVacio, Icono, Reveal, RELLENO } from '@/components/virtual/ui'
@@ -46,6 +48,7 @@ function Planificador({ user }: { user: Usuario }) {
   const [errorMes, setErrorMes] = useState<string | null>(null)
   const [seleccion, setSeleccion] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const { recursos } = useRecursos()
 
   useEffect(() => {
     let activo = true
@@ -53,7 +56,14 @@ function Planificador({ user }: { user: Usuario }) {
       .then((lista) => {
         if (!activo) return
         setAlumnos(lista)
-        if (lista[0]) setAlumnoId(lista[0].uid)
+        const pedido = new URLSearchParams(window.location.search)
+        const elegido = lista.find((a) => a.uid === pedido.get('alumno')) ?? lista[0]
+        if (elegido) setAlumnoId(elegido.uid)
+        const fecha = pedido.get('fecha')
+        if (elegido?.uid === pedido.get('alumno') && fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+          setMes(mesDe(fecha))
+          setSeleccion(fecha)
+        }
       })
       .catch((e) => { console.error(e); if (activo) setAlumnos([]) })
     return () => { activo = false }
@@ -176,6 +186,7 @@ function Planificador({ user }: { user: Usuario }) {
                     alumno={alumno}
                     fecha={seleccion}
                     existente={existente}
+                    recursos={recursos}
                     onGuardar={guardar}
                     onEliminar={borrar}
                   />

@@ -9,7 +9,7 @@
 import { useState, useRef, useEffect, ReactNode } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, MotionConfig } from 'motion/react'
 import { useAuth } from '@/contexts/AuthContext'
 import { WaterBackground } from '@/components/shared/WaterBackground'
 import { FarosWordmark, Spinner } from '@/components/ui'
@@ -19,7 +19,8 @@ import { NotificationBell } from '@/components/layout/NotificationBell'
 import { suscripcionVirtualActiva } from '@/lib/virtual/acceso'
 import type { UserRole, Usuario } from '@/lib/types'
 
-interface NavItem { label: string; href: string; icon: string }
+/** `seccion`: también queda marcado en cualquier pantalla bajo esa ruta. */
+interface NavItem { label: string; href: string; icon: string; seccion?: string }
 
 const NAV: Record<UserRole, NavItem[]> = {
   estudiante: [
@@ -34,7 +35,7 @@ const NAV: Record<UserRole, NavItem[]> = {
   profesor: [
     { label: 'Portal', href: '/portal', icon: 'dashboard' },
     { label: 'Mis Clases', href: '/portal/clases', icon: 'event_note' },
-    { label: 'Plan Virtual', href: '/portal/virtual', icon: 'smart_display' },
+    { label: 'Zona Virtual', href: '/portal/virtual/alumnos', icon: 'pool', seccion: '/portal/virtual' },
     { label: 'Mensajes', href: '/portal/mensajes', icon: 'forum' },
     { label: 'Estudiantes', href: '/portal/alumnos', icon: 'groups' },
     { label: 'Perfil', href: '/portal/perfil', icon: 'account_circle' },
@@ -44,7 +45,7 @@ const NAV: Record<UserRole, NavItem[]> = {
     { label: 'Usuarios', href: '/admin/usuarios', icon: 'groups' },
     { label: 'Finanzas', href: '/admin/finanzas', icon: 'payments' },
     { label: 'Planes', href: '/admin/planes', icon: 'event' },
-    { label: 'Zona Virtual', href: '/portal/virtual/planificador', icon: 'smart_display' },
+    { label: 'Zona Virtual', href: '/portal/virtual/alumnos', icon: 'pool', seccion: '/portal/virtual' },
   ],
 }
 
@@ -239,7 +240,7 @@ export function AppShell({ title, children, hideFab = false }: { title: string; 
               className="absolute bottom-20 right-0 flex flex-col gap-3"
             >
                 {navItems.map((item, i) => {
-                  const active = pathname === item.href
+                  const active = pathname === item.href || (!!item.seccion && pathname.startsWith(item.seccion))
                   return (
                     <motion.button
                       key={item.href}
@@ -306,9 +307,12 @@ export function GuardedShell({ authorized, loading, title, children, hideFab = f
       </div>
     )
   }
+  // Con "reducir movimiento" del sistema, las animaciones de motion quitan los desplazamientos (quedan los fundidos).
   return (
-    <CuentaSuspendida>
-      <AppShell title={title} hideFab={hideFab}>{children}</AppShell>
-    </CuentaSuspendida>
+    <MotionConfig reducedMotion="user">
+      <CuentaSuspendida>
+        <AppShell title={title} hideFab={hideFab}>{children}</AppShell>
+      </CuentaSuspendida>
+    </MotionConfig>
   )
 }

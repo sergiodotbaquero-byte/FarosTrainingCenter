@@ -53,9 +53,12 @@ rules_version = '2';
 //
 // virtual_entrenamientos/{alumnoId}_{fecha}  — Zona Virtual: plan y carga del día
 //   alumnoId, profesorId, fecha ('yyyy-MM-dd'), tipo, titulo, descripcion,
-//   carga (0-5), duracionMin, distanciaM, lugar, enlace, completado: bool,
-//   completadoEn. El profesor/admin escribe el contenido; el alumno dueño
-//   SOLO completado/completadoEn. Un doc por alumno y día (el id lo impone).
+//   carga (0-5), duracionMin, distanciaM, lugar, enlace, ejercicios (ids de
+//   la biblioteca, máx. 8), hechas (lo que el alumno marcó), completado: bool,
+//   completadoEn, esfuerzo (1-10), comentario. El profesor/admin escribe el
+//   contenido; el alumno dueño SOLO su avance (hechas, completado,
+//   completadoEn, esfuerzo, comentario). Un doc por alumno y día (el id lo
+//   impone). Los docs de antes no traen ejercicios/hechas/esfuerzo/comentario.
 //
 // virtual_tiempos/{id}  — Zona Virtual: marcas personales autodeclaradas
 //   alumnoId, nombreAlumno ("Carlos M.", el de accesoVirtual), prueba
@@ -493,7 +496,19 @@ service cloud.firestore {
         && nuloOEntero(d.duracionMin, 1, 600)
         && nuloOEntero(d.distanciaM, 0, 100000)
         && nuloOTexto(d.lugar, 160)
-        && nuloOUrl(d.enlace);
+        && nuloOUrl(d.enlace)
+        && d.get('ejercicios', []) is list && d.get('ejercicios', []).size() <= 8;
+    }
+
+    // El avance que reporta el alumno. Lo que hay dentro de `hechas` solo se
+    // compara en pantalla, por eso basta acotar el tamaño.
+    function progresoEntrenamientoValido() {
+      let d = request.resource.data;
+      return d.completado is bool
+        && (d.completadoEn == null || d.completadoEn is number)
+        && d.get('hechas', []) is list && d.get('hechas', []).size() <= 40
+        && nuloOEntero(d.get('esfuerzo', null), 1, 10)
+        && nuloOTexto(d.get('comentario', null), 500);
     }
 
     match /virtual_entrenamientos/{entrenId} {
@@ -510,28 +525,30 @@ service cloud.firestore {
         && entrenId == request.resource.data.alumnoId + '_' + request.resource.data.fecha
         && request.resource.data.keys().hasOnly([
              'alumnoId', 'profesorId', 'fecha', 'tipo', 'titulo', 'descripcion', 'carga',
-             'duracionMin', 'distanciaM', 'lugar', 'enlace',
-             'completado', 'completadoEn', 'creadoEn', 'actualizadoEn',
+             'duracionMin', 'distanciaM', 'lugar', 'enlace', 'ejercicios',
+             'hechas', 'completado', 'completadoEn', 'esfuerzo', 'comentario', 'creadoEn', 'actualizadoEn',
            ])
         && fechaIsoValida(request.resource.data.fecha)
+        // El avance nace vacío: lo llena el alumno.
         && request.resource.data.completado == false
         && request.resource.data.completadoEn == null
+        && request.resource.data.get('hechas', []) == []
+        && request.resource.data.get('esfuerzo', null) == null
+        && request.resource.data.get('comentario', null) == null
         && contenidoEntrenamientoValido();
 
       allow update: if isAdmin()
-        // Profesor dueño: contenido sí, completado/completadoEn nunca.
+        // Profesor dueño: contenido sí, el avance del alumno nunca.
         || (isProfesor() && resource.data.profesorId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['tipo', 'titulo', 'descripcion', 'carga', 'duracionMin',
-                           'distanciaM', 'lugar', 'enlace', 'actualizadoEn'])
+                           'distanciaM', 'lugar', 'enlace', 'ejercicios', 'actualizadoEn'])
             && contenidoEntrenamientoValido())
-        // Alumno dueño: SOLO marcar/desmarcar como completado.
+        // Alumno dueño: SOLO su avance (qué hizo, si terminó, esfuerzo y comentario).
         || (isEstudiante() && resource.data.alumnoId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['completado', 'completadoEn'])
-            && request.resource.data.completado is bool
-            && (request.resource.data.completadoEn == null
-                || request.resource.data.completadoEn is number));
+                 .hasOnly(['hechas', 'completado', 'completadoEn', 'esfuerzo', 'comentario'])
+            && progresoEntrenamientoValido());
 
       allow delete: if isAdmin()
         || (isProfesor() && resource.data.profesorId == request.auth.uid);
