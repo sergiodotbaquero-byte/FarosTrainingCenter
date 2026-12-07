@@ -1055,12 +1055,16 @@ la revisión del entrenador.
   el guardado, la página igual recibe la respuesta de red. Probado con `next start`:
   el video responde 206 y se reproduce. Efecto: el video no queda disponible sin
   conexión (sin red solo se ve el póster; antes tampoco se guardaba).
-- [ ] **Service worker: la caché `runtime` nunca guarda páginas.** Encontrado al
-  probar el punto anterior. `networkFirstPage` hace `res.clone()` dentro de un
-  `.then` posterior, cuando la página ya consumió la respuesta (`public/sw.js`). Sin
-  conexión solo funcionan las páginas que se guardan al instalar el SW (`/`,
-  `/login`, `/offline`). El arreglo es una línea, pero antes hay que decidir si se
-  quieren guardar páginas de usuarios con sesión iniciada.
+- [x] ~~Service worker: la caché `runtime` nunca guarda páginas~~ — corregido
+  2026-12-04, subido el 2026-12-07. `networkFirstPage` hacía `res.clone()` cuando la
+  página ya había consumido la respuesta; ahora usa `saveToCache()`, que copia antes
+  de entregar y guarda solo las 200. Guardar el HTML no expone datos: todas las
+  páginas son estáticas, iguales para todos. Además el SW ya no intercepta nada de
+  `/api/`: `/api/comprobante` acepta el token en la URL y las páginas se buscan con
+  `ignoreSearch`, así que un comprobante podía salir en lugar de otro. Probado con
+  `next start`: sin red, `/registro` abre desde la caché. Riesgos: tras un deploy
+  lento, una página ya visitada sale con el HTML anterior hasta recargar, y la caché
+  `runtime` no tiene tope (se vacía al subir `VERSION`).
 
 - [ ] **Zona Virtual (6.19): desplegar reglas e índices y probar con Firebase real.**
   Las reglas ya pasan 435 pruebas en el emulador (`npm run test:rules`, incluido el

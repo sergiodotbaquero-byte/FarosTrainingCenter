@@ -109,9 +109,7 @@ async function networkFirstPage(request, event) {
   const cached = await caches.match(request, { ignoreVary: true, ignoreSearch: true })
 
   const networkPromise = fetch(request).then((res) => {
-    if (res.ok) {
-      caches.open(RUNTIME).then((cache) => cache.put(request, res.clone()))
-    }
+    saveToCache(RUNTIME, request, res)
     return res
   }).catch(() => null)
 
@@ -179,6 +177,7 @@ self.addEventListener('fetch', (e) => {
 
   // Never touch auth/data APIs — they must always hit the network.
   if (NEVER_CACHE_HOSTS.some((h) => url.hostname === h)) return
+  if (url.pathname.startsWith('/api/')) return
 
   // Google Fonts (Material Symbols incluido) — cache-first, casi nunca
   // cambian de contenido.
