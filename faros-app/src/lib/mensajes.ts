@@ -50,7 +50,7 @@ export async function enviarMensaje(
   const limpio = texto.trim()
   if (!limpio) return
   // Solo desarrollo sin credenciales: chat en localStorage (virtual/demo-chat.ts).
-  if (process.env.NODE_ENV !== 'production' && MOCK_MODE) {
+  if ((process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1') && MOCK_MODE) {
     const { enviarMensajeDemo } = await import('./virtual/demo-chat')
     return enviarMensajeDemo(canalId, {
       autorId, autorNombre, autorRol, texto: limpio, ts: Date.now(),

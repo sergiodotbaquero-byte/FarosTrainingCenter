@@ -14,7 +14,7 @@ import type { Firestore } from 'firebase/firestore'
 import type { FirebaseStorage } from 'firebase/storage'
 
 const HAS_KEY = Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY)
-const ES_DEV = process.env.NODE_ENV !== 'production'
+const ES_DEV = (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1')
 
 export const HAS_FIREBASE = HAS_KEY
 

@@ -15,7 +15,7 @@ function repo(): Promise<RepoVirtual> {
     // El literal `process.env.NODE_ENV` (y no una constante importada) es lo
     // que le permite al bundler descartar la rama demo en producción — mismo
     // criterio que MOCK_USERS en AuthContext.
-    cache = process.env.NODE_ENV !== 'production' && MOCK_MODE
+    cache = (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1') && MOCK_MODE
       ? import('./repo-demo').then((m) => m.repoDemo)
       : import('./repo-firestore').then((m) => m.repoFirestore)
   }

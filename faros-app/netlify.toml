@@ -1,0 +1,6 @@
+# Solo para la demo en Netlify: enciende el modo demo (datos de ejemplo en el navegador, sin Firebase).
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NEXT_PUBLIC_DEMO = "1"

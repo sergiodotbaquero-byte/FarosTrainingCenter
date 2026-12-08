@@ -67,7 +67,7 @@ export default function LoginPage() {
   // Atajos de la demo. Con el literal de NODE_ENV el bundler elimina
   // este bloque en producción, así ni los correos ni la contraseña de
   // prueba llegan al navegador del usuario final.
-  const DEMO_UI = process.env.NODE_ENV !== 'production'
+  const DEMO_UI = (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1')
   // Los correos coinciden con MOCK_USERS del AuthContext: si se
   // desalinean, los atajos dejan de iniciar sesión.
   const demos = DEMO_UI ? [

@@ -27,7 +27,7 @@ export function useCanalMensajes(canalId: string | null) {
 
     setCargando(true)
     // Solo desarrollo sin credenciales: chat demo en localStorage (virtual/demo-chat.ts).
-    if (process.env.NODE_ENV !== 'production' && MOCK_MODE) {
+    if ((process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1') && MOCK_MODE) {
       import('@/lib/virtual/demo-chat').then(({ suscribirCanalDemo }) => {
         if (!activo) return
         unsub = suscribirCanalDemo(canalId, (lista) => {
@@ -66,7 +66,7 @@ export function useUltimoMensaje(canalId: string | null) {
     let activo = true
     let unsub: (() => void) | undefined
 
-    if (process.env.NODE_ENV !== 'production' && MOCK_MODE) {
+    if ((process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1') && MOCK_MODE) {
       import('@/lib/virtual/demo-chat').then(({ suscribirCanalDemo }) => {
         if (!activo) return
         unsub = suscribirCanalDemo(canalId, (lista) => {

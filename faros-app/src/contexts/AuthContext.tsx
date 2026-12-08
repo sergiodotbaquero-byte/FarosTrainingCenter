@@ -25,7 +25,7 @@ const ERROR_CONFIG = 'La app no está configurada. Avísale al administrador.'
 // muerta con el literal. Con una constante externa el objeto entero
 // —contraseñas incluidas— terminaba dentro del JavaScript servido.
 const MOCK_USERS: Record<string, Usuario & { password: string }> =
-  process.env.NODE_ENV !== 'production' ? {
+  (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO === '1') ? {
   'estudiante@faros.com': {
     uid: 'mock-1', email: 'estudiante@faros.com',
     nombres: 'Carlos', apellidos: 'Méndez',
